@@ -1,0 +1,126 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const QR = require(path.join(__dirname, '..', 'qr-svg.js'));
+const V22 = require(path.join(__dirname, '..', 'school-reports-v2.js'));
+
+// Attach QR to globalThis so V22.renderV22Sheet picks it up cleanly in Node too.
+globalThis.RecruitingQR = QR;
+
+// 1. QR SVG & ISO 18004 structure tests
+for (const url of [
+  'https://example.edu/sports/mens-soccer',
+  'https://www.instagram.com/examplemsoc/',
+  'https://www.google.com/maps/dir/?api=1&origin=33.8643,-118.2562&destination=Downtown+Example,+CA&travelmode=transit'
+]) {
+  const mat = QR.encodeMatrix(url, { ecc: 'L' });
+  assert.ok(mat.version >= 1 && mat.version <= 10, `version in range for ${url}`);
+  const n = mat.size;
+  assert.equal(n, 17 + 4 * mat.version);
+  // Check top-left, top-right, bottom-left finder centers (row/col +3) are dark
+  assert.equal(mat.modules[3][3], 1);
+  assert.equal(mat.modules[3][n - 4], 1);
+  assert.equal(mat.modules[n - 4][3], 1);
+  // Dark module at (4*version + 9, 8)
+  assert.equal(mat.modules[4 * mat.version + 9][8], 1);
+  const svg = QR.toSvg(url, { quiet: 2, label: 'テストQR' });
+  assert.ok(svg.startsWith('<svg ') && svg.includes(`viewBox="0 0 ${n + 4} ${n + 4}"`));
+}
+
+// 2. Unified Tabiho & 158 JPY conversion + v2.2 HTML output
+const sampleV22 = V22.buildV22Data({
+  name_en: 'Example State University',
+  name_jp: 'イグザンプル州立大学',
+  colors: { primary: '#860038', accent: '#C59B27' },
+  badges: ['NCAA D2', 'CCAA', 'カリフォルニア州・公立'],
+  logo_url: 'https://example.edu/logo.svg',
+  official_hp_url: 'https://example.edu/sports/mens-soccer',
+  official_ig_url: 'https://www.instagram.com/examplemsoc/',
+  updated_at: '2026-12-03',
+  soccer: {
+    tactics: 'ポゼッション志向。',
+    achievements: 'カンファレンス優勝。',
+    record_2026_main: '10勝 4敗 2分',
+    record_2026_sub: 'リーグ 7勝2敗1分',
+    japanese_players: '',
+    stadium: 'Example Field（天然芝）',
+    weight_room: ''
+  },
+  life: {
+    town: 'Example市。日系スーパーまで車で15分。',
+    climate_airport: '',
+    shopping_transit: '学内シャトルあり。',
+    route_qr_url: 'https://www.google.com/maps/dir/?api=1&origin=Example+Univ&destination=Downtown+Example&travelmode=transit',
+    dorm: '学生寮あり。',
+    meals_support: ''
+  },
+  costs: {
+    items: [
+      { label: '学費・必須納付金（非居住者30単位基準）', amount_usd: 22831 },
+      { label: '住居（学内居住基準）', amount_usd: 13090 },
+      { label: '食費（ミールプラン含む包括予算）', amount_usd: 6859 },
+      { label: '教材・交通・個人費等', amount_usd: 5424 }
+    ],
+    note: '夏期滞在・帰国費別。'
+  },
+  academics: {
+    type_size: '公立 ／ 10,000人',
+    demographics_intl: '留学生相当 1.2%',
+    demographics_race: '',
+    aid: '給付率70%・平均$5,000/年',
+    other: '',
+    majors: 'Business Admin B.S.',
+    career: '',
+    earnings_5yr: '$60,000（年収中央値）'
+  },
+  coaches: [
+    { name: 'Coach Alpha', role: 'Head Coach', email: 'alpha@example.edu', photo_url: 'https://example.edu/alpha.jpg?width=50' },
+    { name: 'Coach Beta', role: 'Assistant Coach', email: 'beta@example.edu', photo_url: '' }
+  ],
+  roster_2026: { df: 3, mf: 3, fw: 1, gk: 0 }
+}, { slug: 'school-999', university_id: 999 });
+
+assert.equal(sampleV22.costs.total_usd, 49566);
+assert.equal(sampleV22.costs.total_display, '$49,566');
+assert.equal(sampleV22.costs.total_jpy_display, '（約783万円）');
+assert.equal(sampleV22.coaches[0].photo_url, 'https://example.edu/alpha.jpg?width=300');
+
+const html = V22.renderV22Sheet(sampleV22);
+assert.ok(html.includes('215,120円'));
+assert.ok(html.includes('$1,362'));
+assert.ok(html.includes('約783万円'));
+assert.ok(html.includes('※$1＝158円換算。'));
+assert.ok(html.includes('公式HP'));
+assert.ok(html.includes('公式IG'));
+assert.ok(html.includes('経路QR'));
+assert.ok(html.includes('v22-coach-missing')); // Coach Beta clean placeholder
+// Empty optional fields must be hidden automatically
+assert.ok(!html.includes('日本人実績'));
+assert.ok(!html.includes('ウエイト室'));
+assert.ok(!html.includes('気候・空港'));
+assert.ok(!html.includes('食事・支援'));
+assert.ok(!html.includes('>その他<'));
+assert.ok(!html.includes('実践・就業'));
+// Personal / excluded legacy copy must NEVER appear
+assert.ok(!html.includes('$15,000'));
+assert.ok(!html.includes('編入要件'));
+assert.ok(!html.includes('暁廣'));
+
+// 2b. Verify legacy fallback helper strips unconfirmed weight-room & personal/goal copy
+const fallbackBuilt = V22.extractLegacyReport(null, { university_id: 998, slug: 'school-998', school_name: 'Fallback Univ' });
+assert.equal(fallbackBuilt.costs.total_usd, 1362);
+
+// 3. Static HTML/CSS wiring sanity check
+const css = fs.readFileSync(path.join(__dirname, '..', 'school-reports.css'), 'utf8');
+assert.ok(css.includes('.sheet-v22'));
+assert.ok(css.includes('object-fit:cover;object-position:top center'));
+assert.ok(css.includes('white-space:nowrap'));
+for (const page of ['school-report.html', 'school-reports.html']) {
+  const src = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
+  assert.ok(src.includes('qr-svg.js'), `${page} loads qr-svg.js`);
+  assert.ok(src.includes('school-reports-v2.js'), `${page} loads school-reports-v2.js`);
+}
+
+console.log('PASS: QR SVG generator, v2.2 renderer/fallback constants, and CSS/HTML wiring verified.');

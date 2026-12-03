@@ -70,3 +70,83 @@
 /* Search and reading are separate routes; the report paper keeps its print rules. */
 .report-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding-top:22px;padding-bottom:16px}.report-filters label{display:grid;gap:5px;font-weight:700;font-size:12px}.report-filters select,.report-filters input{font:inherit;font-size:14px;padding:9px 11px;border:1px solid #bccbd7;border-radius:6px;background:white;color:var(--ink)}.report-filters .search-field{flex:1;min-width:220px}.report-filters input{width:100%}.report-index .toc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-bottom:40px}.report-index .toc>h2,.report-index .toc>.toc-controls,.report-index .empty-state{grid-column:1 / -1}.report-index .toc-card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:17px;background:#fff;border:1px solid #d5dfe7;border-radius:8px;box-shadow:0 2px 7px #17344e07;text-decoration:none;color:var(--ink)}.report-index .toc-card:hover,.report-index .toc-card:focus-visible{border-color:#0062a5;box-shadow:0 3px 12px #003c6416}.toc-card strong{font-size:16px;line-height:1.5}.toc-card small{color:#4a6071;font-size:12px;line-height:1.6}.toc-card .open-label{font-size:12px;font-weight:700;color:#0062a5;margin-top:auto}.index-summary{color:#4a6071;font-size:13px}.reader-controls{position:sticky;top:0;z-index:3;background:#f8fafcf5;backdrop-filter:blur(8px);border-bottom:1px solid #ccd9e3;padding:10px 16px;box-shadow:0 2px 6px #17344e0c}.reader-controls>.wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:0}.reader-controls a{font-size:13px;font-weight:700;white-space:nowrap}.reader-controls .reader-title{flex:1;min-width:180px;font-size:13px;font-weight:700}.reader-controls select{max-width:310px;font:inherit;padding:7px;border:1px solid #bacbd7;border-radius:5px}.reader-controls button{padding:8px 13px;background:#002e5a;color:white;border-radius:5px;border:0}.reader-count{font-size:12px;color:#4a6071}.report-reader .sources{max-width:794px;margin:14px auto 30px;background:#fff;padding:12px 18px;border-radius:6px}.report-reader #schools{padding-top:12px}.report-reader .empty-state{max-width:794px;margin:35px auto;background:white;padding:28px}.report-reader .top{padding:20px 0}.report-reader .top h1{font-size:27px;margin:5px 0}.report-reader .top p{margin:5px 0}.toc-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}.toc-controls .primary-link{display:inline-block;background:#002e5a;color:white;text-decoration:none;padding:10px 15px;border-radius:6px;font-weight:700;font-size:13px}.empty-state{padding:24px;border-radius:7px;background:white;color:#4a6071}
 @media(max-width:850px){.report-index .toc{grid-template-columns:repeat(2,minmax(0,1fr))}.reader-controls .reader-title{order:4;flex-basis:100%}.reader-controls select{max-width:200px}}@media(max-width:540px){.report-index .toc{grid-template-columns:1fr}.report-filters{gap:10px}.report-filters label{flex:1;min-width:130px}.report-filters .search-field{flex-basis:100%}.reader-controls>.wrap{gap:9px}.reader-controls select{max-width:170px}.toc-controls{align-items:start;flex-direction:column}}
+
+/* ===== School Evaluation Sheet v2.2 Layout & Print Rules ===== */
+.sheet-v22{--primary:#1b365d;--accent:#c59b27;--tint:color-mix(in srgb,var(--primary) 7%,white);--border:color-mix(in srgb,var(--primary) 22%,#d5dde4);width:210mm;min-height:297mm;padding:5.5mm 8mm 5mm;margin:0 auto 20px;background:#fff;border-top:0;border-radius:0;display:flex;flex-direction:column;gap:6px;font-size:9.6px;line-height:1.38;color:#1e293b;line-break:strict;word-break:normal;overflow-wrap:break-word}
+.sheet-v22 *{box-sizing:border-box}
+.v22-head{background:var(--primary);color:#fff;padding:5px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px solid var(--accent);border-radius:3px}
+.v22-head-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.v22-logo-box{width:66px;height:66px;flex:none;background:#fff;border-radius:3px;padding:2px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.v22-logo-img{width:100%;height:100%;object-fit:contain;display:block}
+.v22-logo-monogram{font-size:22px;font-weight:900;color:var(--primary);letter-spacing:-.02em}
+.v22-titles{min-width:0;flex:1}
+.v22-titles h2{margin:0;color:#fff;font-size:18.5px;line-height:1.12;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
+.v22-jp{color:rgba(255,255,255,.94);font-size:10.2px;font-weight:600;margin:2px 0 4px;line-height:1.2}
+.v22-badges{display:flex;flex-wrap:wrap;gap:4px}
+.v22-badges span{font-size:8.5px;font-weight:700;padding:1.5px 6px;border-radius:2px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;white-space:nowrap}
+.v22-head-qrs{display:flex;gap:5px;flex:none;align-items:stretch}
+.v22-qr-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#fff;border-radius:3px;padding:3px 4px 2px;text-decoration:none!important;color:var(--primary)!important;width:56px}
+.v22-qr-card svg{width:44px;height:44px;display:block}
+.v22-qr-card span{font-size:7.8px;font-weight:800;line-height:1.1;white-space:nowrap;color:var(--primary)}
+.v22-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:11px;align-items:start;flex:1}
+.v22-col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.v22-sec{min-width:0;break-inside:avoid}
+.v22-sec>h3{margin:0 0 3.5px;padding:3.5px 6px;font-size:11px;font-weight:800;line-height:1.25;color:var(--primary);background:var(--tint);border-left:3.5px solid var(--primary);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.v22-num{display:inline-block;background:var(--primary);color:#fff;border-radius:2px;padding:1px 4.5px;font-size:9.3px;font-weight:800;letter-spacing:.03em}
+.v22-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.1px;line-height:1.34;border:1px solid var(--border)}
+.v22-table th,.v22-table td{padding:2.5px 5px;border-bottom:1px solid #e2e8f0;vertical-align:top;text-align:left}
+.v22-table tr.v22-cat th{background:var(--primary);color:#fff;font-size:9px;font-weight:800;padding:2.5px 5px;border-bottom:1px solid #fff;letter-spacing:.02em}
+.v22-table th[scope=row]{width:64px;background:var(--tint);color:var(--primary);font-weight:800;white-space:nowrap;word-break:keep-all;border-right:1px solid #e2e8f0}
+.v22-table td{color:#1e293b;overflow-wrap:break-word}
+.v22-rec-main{font-size:12px;font-weight:900;color:var(--primary);white-space:nowrap;margin-right:4px}
+.v22-rec-sub{font-size:8.9px;color:#334155;display:inline-block}
+.v22-transit-cell{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
+.v22-transit-text{flex:1;min-width:0}
+.v22-route-qr{display:flex;flex-direction:column;align-items:center;flex:none;text-decoration:none!important;color:var(--primary)!important;border:1px solid #cbd5e1;border-radius:2px;padding:2px;background:#fff;width:54px}
+.v22-route-qr svg{width:48px;height:48px;display:block}
+.v22-route-qr span{font-size:7.2px;font-weight:800;line-height:1.1;margin-top:1px;white-space:nowrap}
+.v22-cost-box{background:#f8fafc;border:1px solid var(--border);border-radius:3px;padding:5px 8px}
+.v22-cost-table{width:100%;border-collapse:collapse;font-size:9.3px;line-height:1.34}
+.v22-cost-table th,.v22-cost-table td{padding:2.5px 0;border-bottom:1px solid #e2e8f0}
+.v22-cost-table th{text-align:left;font-weight:600;color:#1e293b}
+.v22-cost-table td{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#0f172a;padding-left:6px}
+.v22-cost-total{display:flex;align-items:baseline;justify-content:space-between;padding:5px 0 2.5px;color:var(--primary);font-weight:800;font-size:10px;border-bottom:1px dashed #cbd5e1}
+.v22-cost-total b{font-size:14.2px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v22-cost-total b span{font-size:11px;font-weight:800;margin-left:3px}
+.v22-cost-note{margin:3.5px 0 0;font-size:8.2px;line-height:1.34;color:#475569}
+.v22-visuals{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,.85fr);gap:6px;align-items:stretch}
+.v22-photos{display:flex;flex-direction:column;gap:4px;min-width:0}
+.v22-photo-card{margin:0;position:relative;border:1px solid var(--border);border-radius:3px;overflow:hidden;background:#f1f5f9;height:76px}
+.v22-photo-img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.v22-photo-card figcaption{position:absolute;left:0;right:0;bottom:0;background:rgba(15,23,42,.74);color:#fff;font-size:7.8px;font-weight:700;padding:1.5px 5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v22-photo-card.is-missing{display:flex;align-items:center;justify-content:center;background:#f1f5f9;border-style:dashed;border-color:#94a3b8}
+.v22-photo-empty{text-align:center;color:#475569;font-size:8.5px;font-weight:700;padding:4px}
+.v22-photo-empty small{display:block;font-size:7.5px;font-weight:500;color:#64748b;margin-top:2px}
+.v22-map-card{border:1px solid var(--border);border-radius:3px;background:#f8fafc;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.v22-map-svg{width:100%;display:flex;align-items:center;justify-content:center}
+.v22-map-svg svg{width:100%;max-width:102px;height:122px;display:block}
+.v22-map-label{font-size:9px;font-weight:800;color:var(--primary);text-align:center;line-height:1.2}
+.v22-map-empty{font-size:8px;color:#64748b;padding:20px 4px}
+.v22-micro-note{font-size:7.8px;color:#475569;margin-top:1px}
+.v22-coaches{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.v22-coach-card{border:1px solid var(--border);border-radius:3px;padding:4px 6px;background:#fff;display:flex;align-items:center;gap:6px;min-width:0}
+.v22-coach-img{width:42px;height:52px;flex:none;object-fit:cover;object-position:top center;border-radius:2px;background:#f1f5f9;border:1px solid #e2e8f0}
+.v22-coach-missing{width:42px;height:52px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:2px;background:#f1f5f9;border:1px dashed #94a3b8;color:#64748b}
+.v22-coach-placeholder-svg{width:20px;height:23px;display:block}
+.v22-coach-missing span{font-size:7px;font-weight:700;line-height:1}
+.v22-coach-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:1.5px}
+.v22-coach-info strong{font-size:9.6px;font-weight:800;color:#0f172a;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v22-coach-info span{font-size:8.2px;color:#475569;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v22-coach-info a{font-size:8.2px;font-weight:700;color:var(--primary);line-height:1.2;white-space:nowrap;text-decoration:none}
+.v22-coach-info a.is-long{font-size:7.4px}
+.v22-coach-info a.is-xlong{font-size:6.6px;letter-spacing:-.02em}
+.v22-coach-noemail{font-size:7.8px;color:#64748b}
+.v22-roster-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border:1px solid var(--border);background:var(--tint);border-radius:3px;padding:4.5px 6px}
+.v22-roster-item{display:flex;align-items:baseline;justify-content:center;gap:4px;white-space:nowrap}
+.v22-roster-item span{font-size:8.8px;font-weight:800;color:var(--primary)}
+.v22-roster-item b{font-size:11px;font-weight:900;color:#0f172a}
+.v22-roster-note{margin:3px 0 0;font-size:8.2px;color:#475569;line-height:1.3}
+.v22-empty-note{margin:2px 0;font-size:8.5px;color:#64748b}
+.v22-foot{margin-top:auto;padding-top:4px;border-top:1px solid #cbd5e1;display:flex;justify-content:space-between;align-items:center;font-size:8.2px;color:#475569;white-space:nowrap}
+@media screen and (max-width:780px){.sheet-v22{width:calc(100% - 16px);min-height:0;padding:12px}.v22-head{flex-direction:column;align-items:flex-start}.v22-body,.v22-coaches,.v22-visuals{grid-template-columns:1fr}.v22-foot{flex-direction:column;align-items:flex-start;gap:2px;white-space:normal}}
+@media print{.sheet-v22{width:210mm!important;min-height:296mm!important;height:auto!important;margin:0!important;padding:5.5mm 8mm 5mm!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;break-inside:avoid!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-content>.sheet-v22{width:194mm!important;min-height:286mm!important;padding:0!important}.v22-head{flex-direction:row!important;align-items:center!important}.v22-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:11px!important}.v22-visuals{grid-template-columns:minmax(0,1.45fr) minmax(0,.85fr)!important}.v22-coaches{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}.v22-foot{flex-direction:row!important;justify-content:space-between!important;align-items:center!important;white-space:nowrap!important}}
