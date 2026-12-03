@@ -72,7 +72,7 @@
 @media(max-width:850px){.report-index .toc{grid-template-columns:repeat(2,minmax(0,1fr))}.reader-controls .reader-title{order:4;flex-basis:100%}.reader-controls select{max-width:200px}}@media(max-width:540px){.report-index .toc{grid-template-columns:1fr}.report-filters{gap:10px}.report-filters label{flex:1;min-width:130px}.report-filters .search-field{flex-basis:100%}.reader-controls>.wrap{gap:9px}.reader-controls select{max-width:170px}.toc-controls{align-items:start;flex-direction:column}}
 
 /* ===== School Evaluation Sheet v2.2 Layout & Print Rules ===== */
-.sheet-v22{--primary:#1b365d;--accent:#c59b27;--tint:color-mix(in srgb,var(--primary) 7%,white);--border:color-mix(in srgb,var(--primary) 22%,#d5dde4);width:210mm;min-height:297mm;padding:5.5mm 8mm 5mm;margin:0 auto 20px;background:#fff;border-top:0;border-radius:0;display:flex;flex-direction:column;gap:6px;font-size:9.6px;line-height:1.38;color:#1e293b;line-break:strict;word-break:normal;overflow-wrap:break-word}
+.sheet-v22{--primary:#1b365d;--accent:#c59b27;--tint:color-mix(in srgb,var(--primary) 7%,white);--border:color-mix(in srgb,var(--primary) 22%,#d5dde4);width:210mm;min-height:297mm;padding:5.5mm 8mm 5mm;margin:0 auto 20px;background:#fff;border-top:0;border-radius:0;display:flex;flex-direction:column;gap:7px;font-size:9.8px;line-height:1.42;color:#1e293b;line-break:strict;word-break:normal;overflow-wrap:break-word}
 .sheet-v22 *{box-sizing:border-box}
 .v22-head{background:var(--primary);color:#fff;padding:5px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px solid var(--accent);border-radius:3px}
 .v22-head-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
@@ -89,14 +89,15 @@
 .v22-qr-card svg{width:44px;height:44px;display:block}
 .v22-qr-card span{font-size:7.8px;font-weight:800;line-height:1.1;white-space:nowrap;color:var(--primary)}
 .v22-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:11px;align-items:start;flex:1}
-.v22-col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.v22-col{display:flex;flex-direction:column;gap:8px;min-width:0}
 .v22-sec{min-width:0;break-inside:avoid}
-.v22-sec>h3{margin:0 0 3.5px;padding:3.5px 6px;font-size:11px;font-weight:800;line-height:1.25;color:var(--primary);background:var(--tint);border-left:3.5px solid var(--primary);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.v22-sec>h3{margin:0 0 4px;padding:4px 6.5px;font-size:11.2px;font-weight:800;line-height:1.25;color:var(--primary);background:var(--tint);border-left:3.5px solid var(--primary);display:flex;align-items:center;gap:5px;white-space:nowrap}
 .v22-num{display:inline-block;background:var(--primary);color:#fff;border-radius:2px;padding:1px 4.5px;font-size:9.3px;font-weight:800;letter-spacing:.03em}
-.v22-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.1px;line-height:1.34;border:1px solid var(--border)}
-.v22-table th,.v22-table td{padding:2.5px 5px;border-bottom:1px solid #e2e8f0;vertical-align:top;text-align:left}
-.v22-table tr.v22-cat th{background:var(--primary);color:#fff;font-size:9px;font-weight:800;padding:2.5px 5px;border-bottom:1px solid #fff;letter-spacing:.02em}
-.v22-table th[scope=row]{width:64px;background:var(--tint);color:var(--primary);font-weight:800;white-space:nowrap;word-break:keep-all;border-right:1px solid #e2e8f0}
+.v22-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.3px;line-height:1.4;border:1px solid var(--border)}
+.v22-col-label{width:60px}
+.v22-table th,.v22-table td{padding:3px 5.5px;border-bottom:1px solid #e2e8f0;vertical-align:top;text-align:left}
+.v22-table tr.v22-cat th{background:var(--primary);color:#fff;font-size:9.1px;font-weight:800;padding:2.8px 5.5px;border-bottom:1px solid #fff;letter-spacing:.02em}
+.v22-table th[scope=row]{width:60px;padding:3px 4px;background:var(--tint);color:var(--primary);font-weight:800;white-space:nowrap;word-break:keep-all;border-right:1px solid #e2e8f0}
 .v22-table td{color:#1e293b;overflow-wrap:break-word}
 .v22-rec-main{font-size:12px;font-weight:900;color:var(--primary);white-space:nowrap;margin-right:4px}
 .v22-rec-sub{font-size:8.9px;color:#334155;display:inline-block}
@@ -105,18 +106,18 @@
 .v22-route-qr{display:flex;flex-direction:column;align-items:center;flex:none;text-decoration:none!important;color:var(--primary)!important;border:1px solid #cbd5e1;border-radius:2px;padding:2px;background:#fff;width:54px}
 .v22-route-qr svg{width:48px;height:48px;display:block}
 .v22-route-qr span{font-size:7.2px;font-weight:800;line-height:1.1;margin-top:1px;white-space:nowrap}
-.v22-cost-box{background:#f8fafc;border:1px solid var(--border);border-radius:3px;padding:5px 8px}
-.v22-cost-table{width:100%;border-collapse:collapse;font-size:9.3px;line-height:1.34}
-.v22-cost-table th,.v22-cost-table td{padding:2.5px 0;border-bottom:1px solid #e2e8f0}
+.v22-cost-box{background:#f8fafc;border:1px solid var(--border);border-radius:3px;padding:6px 8.5px}
+.v22-cost-table{width:100%;border-collapse:collapse;font-size:9.5px;line-height:1.4}
+.v22-cost-table th,.v22-cost-table td{padding:3px 0;border-bottom:1px solid #e2e8f0}
 .v22-cost-table th{text-align:left;font-weight:600;color:#1e293b}
 .v22-cost-table td{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#0f172a;padding-left:6px}
-.v22-cost-total{display:flex;align-items:baseline;justify-content:space-between;padding:5px 0 2.5px;color:var(--primary);font-weight:800;font-size:10px;border-bottom:1px dashed #cbd5e1}
-.v22-cost-total b{font-size:14.2px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v22-cost-total{display:flex;align-items:baseline;justify-content:space-between;padding:5.5px 0 3px;color:var(--primary);font-weight:800;font-size:10px;border-bottom:1px dashed #cbd5e1}
+.v22-cost-total b{font-size:14.4px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
 .v22-cost-total b span{font-size:11px;font-weight:800;margin-left:3px}
-.v22-cost-note{margin:3.5px 0 0;font-size:8.2px;line-height:1.34;color:#475569}
+.v22-cost-note{margin:4px 0 0;font-size:8.3px;line-height:1.38;color:#475569}
 .v22-visuals{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,.85fr);gap:6px;align-items:stretch}
-.v22-photos{display:flex;flex-direction:column;gap:4px;min-width:0}
-.v22-photo-card{margin:0;position:relative;border:1px solid var(--border);border-radius:3px;overflow:hidden;background:#f1f5f9;height:76px}
+.v22-photos{display:flex;flex-direction:column;gap:5px;min-width:0}
+.v22-photo-card{margin:0;position:relative;border:1px solid var(--border);border-radius:3px;overflow:hidden;background:#f1f5f9;height:84px}
 .v22-photo-img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 .v22-photo-card figcaption{position:absolute;left:0;right:0;bottom:0;background:rgba(15,23,42,.74);color:#fff;font-size:7.8px;font-weight:700;padding:1.5px 5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v22-photo-card.is-missing{display:flex;align-items:center;justify-content:center;background:#f1f5f9;border-style:dashed;border-color:#94a3b8}
@@ -124,14 +125,14 @@
 .v22-photo-empty small{display:block;font-size:7.5px;font-weight:500;color:#64748b;margin-top:2px}
 .v22-map-card{border:1px solid var(--border);border-radius:3px;background:#f8fafc;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .v22-map-svg{width:100%;display:flex;align-items:center;justify-content:center}
-.v22-map-svg svg{width:100%;max-width:102px;height:122px;display:block}
+.v22-map-svg svg{width:100%;max-width:106px;height:132px;display:block}
 .v22-map-label{font-size:9px;font-weight:800;color:var(--primary);text-align:center;line-height:1.2}
 .v22-map-empty{font-size:8px;color:#64748b;padding:20px 4px}
 .v22-micro-note{font-size:7.8px;color:#475569;margin-top:1px}
 .v22-coaches{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
-.v22-coach-card{border:1px solid var(--border);border-radius:3px;padding:4px 6px;background:#fff;display:flex;align-items:center;gap:6px;min-width:0}
-.v22-coach-img{width:42px;height:52px;flex:none;object-fit:cover;object-position:top center;border-radius:2px;background:#f1f5f9;border:1px solid #e2e8f0}
-.v22-coach-missing{width:42px;height:52px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:2px;background:#f1f5f9;border:1px dashed #94a3b8;color:#64748b}
+.v22-coach-card{border:1px solid var(--border);border-radius:3px;padding:4.5px 6px;background:#fff;display:flex;align-items:center;gap:6px;min-width:0}
+.v22-coach-img{width:44px;height:54px;flex:none;object-fit:cover;object-position:top center;border-radius:2px;background:#f1f5f9;border:1px solid #e2e8f0}
+.v22-coach-missing{width:44px;height:54px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:2px;background:#f1f5f9;border:1px dashed #94a3b8;color:#64748b}
 .v22-coach-placeholder-svg{width:20px;height:23px;display:block}
 .v22-coach-missing span{font-size:7px;font-weight:700;line-height:1}
 .v22-coach-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:1.5px}
@@ -141,11 +142,19 @@
 .v22-coach-info a.is-long{font-size:7.4px}
 .v22-coach-info a.is-xlong{font-size:6.6px;letter-spacing:-.02em}
 .v22-coach-noemail{font-size:7.8px;color:#64748b}
-.v22-roster-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border:1px solid var(--border);background:var(--tint);border-radius:3px;padding:4.5px 6px}
-.v22-roster-item{display:flex;align-items:baseline;justify-content:center;gap:4px;white-space:nowrap}
-.v22-roster-item span{font-size:8.8px;font-weight:800;color:var(--primary)}
-.v22-roster-item b{font-size:11px;font-weight:900;color:#0f172a}
-.v22-roster-note{margin:3px 0 0;font-size:8.2px;color:#475569;line-height:1.3}
+.v22-roster-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.1px;line-height:1.32;border:1px solid var(--border)}
+.v22-roster-lbl{width:86px}
+.v22-roster-sum{width:42px}
+.v22-roster-table thead th{background:var(--primary);color:#fff;font-size:8.6px;font-weight:800;padding:2.5px 3px;text-align:center;border-right:1px solid rgba(255,255,255,.2)}
+.v22-roster-table thead th:first-child{text-align:left;padding-left:5px}
+.v22-roster-table tbody th{background:var(--tint);color:var(--primary);font-weight:800;font-size:8.6px;text-align:left;padding:3px 4.5px;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;white-space:nowrap}
+.v22-roster-table tbody td{text-align:center;font-weight:800;font-variant-numeric:tabular-nums;color:#0f172a;padding:3px 3px;border-bottom:1px solid #e2e8f0;border-right:1px solid #edf2f7;white-space:nowrap}
+.v22-roster-table tbody tr.v22-roster-row-grad td{background:#fffbeb;color:var(--primary)}
+.v22-roster-total-cell{font-weight:900;color:var(--primary);background:var(--tint)}
+.v22-roster-notes{margin-top:4px;display:flex;flex-direction:column;gap:2.5px}
+.v22-roster-detail{margin:0;font-size:8.7px;line-height:1.38;color:#1e293b}
+.v22-roster-detail b{color:var(--primary);font-weight:800}
+.v22-roster-note{margin:0;font-size:8.1px;color:#475569;line-height:1.32}
 .v22-empty-note{margin:2px 0;font-size:8.5px;color:#64748b}
 .v22-foot{margin-top:auto;padding-top:4px;border-top:1px solid #cbd5e1;display:flex;justify-content:space-between;align-items:center;font-size:8.2px;color:#475569;white-space:nowrap}
 @media screen and (max-width:780px){.sheet-v22{width:calc(100% - 16px);min-height:0;padding:12px}.v22-head{flex-direction:column;align-items:flex-start}.v22-body,.v22-coaches,.v22-visuals{grid-template-columns:1fr}.v22-foot{flex-direction:column;align-items:flex-start;gap:2px;white-space:normal}}

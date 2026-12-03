@@ -96,17 +96,55 @@ assert.ok(html.includes('公式HP'));
 assert.ok(html.includes('公式IG'));
 assert.ok(html.includes('経路QR'));
 assert.ok(html.includes('v22-coach-missing')); // Coach Beta clean placeholder
+// Fixed table colgroup must be present on all 3 tables (01, 02, 04)
+assert.equal((html.match(/<colgroup><col class="v22-col-label"><col><\/colgroup>/g) || []).length, 3);
+// Single-row fallback when roster_2026.total is omitted
+assert.ok(html.includes('卒業見込 (Sr/Gr)'));
+assert.ok(html.includes('7名'));
+assert.ok(!html.includes('全体ロスター'));
 // Empty optional fields must be hidden automatically
 assert.ok(!html.includes('日本人実績'));
 assert.ok(!html.includes('ウエイト室'));
 assert.ok(!html.includes('気候・空港'));
 assert.ok(!html.includes('食事・支援'));
-assert.ok(!html.includes('>その他<'));
-assert.ok(!html.includes('実践・就業'));
+assert.ok(!html.includes('>生活支援<'));
+assert.ok(!html.includes('>評価・特徴<'));
+assert.ok(!html.includes('>学びの特徴<'));
+assert.ok(!html.includes('>実践・就業<'));
+assert.ok(!html.includes('>進路・ROI<'));
 // Personal / excluded legacy copy must NEVER appear
 assert.ok(!html.includes('$15,000'));
 assert.ok(!html.includes('編入要件'));
 assert.ok(!html.includes('暁廣'));
+
+// 2a. Verify 2-row roster breakdown + expanded 02/04 optional rows when populated
+const richHtml = V22.renderV22Sheet({
+  ...sampleV22,
+  life: { ...sampleV22.life, campus_support: 'HWRC医療・心理支援、CEIE留学生対応。' },
+  academics: {
+    ...sampleV22.academics,
+    other: 'Social Mobility評価上位。',
+    learning_style: 'インキュベーターでの起業実践。',
+    outcomes_note: '学費対効果(ROI)高評価。'
+  },
+  roster_2026: {
+    total: { count: 32, df: 10, mf: 11, fw: 4, gk: 3, other: '複合MF/D 3名・未表記 1名' },
+    graduating: { count: 7, df: 3, mf: 3, fw: 1, gk: 0 },
+    df: 3, mf: 3, fw: 1, gk: 0,
+    class_summary: 'Fr. 8 / So. 8 / Jr. 9 / Sr. 7（計32名）',
+    perspective: '最上級生7名中DF3・MF3が卒業見込。'
+  }
+});
+assert.ok(richHtml.includes('全体ロスター'));
+assert.ok(richHtml.includes('卒業見込 (Sr/Gr)'));
+assert.ok(richHtml.includes('32名'));
+assert.ok(richHtml.includes('7名'));
+assert.ok(richHtml.includes('学年・構成：'));
+assert.ok(richHtml.includes('編入の視点：'));
+assert.ok(richHtml.includes('>生活支援<'));
+assert.ok(richHtml.includes('>評価・特徴<'));
+assert.ok(richHtml.includes('>学びの特徴<'));
+assert.ok(richHtml.includes('>進路・ROI<'));
 
 // 2b. Verify legacy fallback helper strips unconfirmed weight-room & personal/goal copy
 const fallbackBuilt = V22.extractLegacyReport(null, { university_id: 998, slug: 'school-998', school_name: 'Fallback Univ' });

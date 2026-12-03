@@ -463,7 +463,8 @@
         shopping_transit: transit,
         route_qr_url: routeUrl,
         dorm,
-        meals_support: ''
+        meals_support: '',
+        campus_support: ''
       },
       costs: {
         items: rawCostItems,
@@ -477,8 +478,10 @@
         aid: aidText,
         other: otherRank,
         majors,
+        learning_style: '',
         career,
-        earnings_5yr: earnings5yr
+        earnings_5yr: earnings5yr,
+        outcomes_note: ''
       },
       coaches: coaches.slice(0, 2),
       roster_2026: roster
@@ -570,7 +573,8 @@
         shopping_transit: cleanText(v22.life?.shopping_transit || ''),
         route_qr_url: routeUrl,
         dorm: cleanText(v22.life?.dorm || ''),
-        meals_support: cleanText(v22.life?.meals_support || '')
+        meals_support: cleanText(v22.life?.meals_support || ''),
+        campus_support: cleanText(v22.life?.campus_support || '')
       },
       costs: {
         items: normalizedItems,
@@ -588,17 +592,48 @@
         aid: cleanText(v22.academics?.aid || ''),
         other: cleanText(v22.academics?.other || ''),
         majors: cleanText(v22.academics?.majors || ''),
+        learning_style: cleanText(v22.academics?.learning_style || ''),
         career: cleanText(v22.academics?.career || ''),
-        earnings_5yr: cleanText(v22.academics?.earnings_5yr || '')
+        earnings_5yr: cleanText(v22.academics?.earnings_5yr || ''),
+        outcomes_note: cleanText(v22.academics?.outcomes_note || '')
       },
       coaches,
-      roster_2026: {
-        df: Number.isInteger(v22.roster_2026?.df) ? v22.roster_2026.df : null,
-        mf: Number.isInteger(v22.roster_2026?.mf) ? v22.roster_2026.mf : null,
-        fw: Number.isInteger(v22.roster_2026?.fw) ? v22.roster_2026.fw : null,
-        gk: Number.isInteger(v22.roster_2026?.gk) ? v22.roster_2026.gk : null,
-        note: cleanText(v22.roster_2026?.note || '2026年公式ロスターの最上級生（Senior／Grad）人数。')
-      }
+      roster_2026: (() => {
+        const toInt = v => (Number.isInteger(v) ? v : null);
+        const rr = v22.roster_2026 || {};
+        const rg = (rr.graduating && typeof rr.graduating === 'object') ? rr.graduating : {};
+        const gDf = toInt(rg.df !== undefined ? rg.df : rr.df);
+        const gMf = toInt(rg.mf !== undefined ? rg.mf : rr.mf);
+        const gFw = toInt(rg.fw !== undefined ? rg.fw : rr.fw);
+        const gGk = toInt(rg.gk !== undefined ? rg.gk : rr.gk);
+        const gAll = [gDf, gMf, gFw, gGk].every(Number.isInteger);
+        const gCnt = toInt(rg.count) !== null ? rg.count : (gAll ? gDf + gMf + gFw + gGk : null);
+        const rt = rr.total;
+        let total = null;
+        if (rt && typeof rt === 'object') {
+          const tDf = toInt(rt.df);
+          const tMf = toInt(rt.mf);
+          const tFw = toInt(rt.fw);
+          const tGk = toInt(rt.gk);
+          const rCnt = toInt(rt.count);
+          if ([tDf, tMf, tFw, tGk, rCnt].some(Number.isInteger)) {
+            const allT = [tDf, tMf, tFw, tGk].every(Number.isInteger);
+            const cnt = rCnt !== null ? rCnt : (allT ? tDf + tMf + tFw + tGk : null);
+            total = { df: tDf, mf: tMf, fw: tFw, gk: tGk, count: cnt, other: cleanText(rt.other || '') };
+          }
+        }
+        return {
+          df: gDf,
+          mf: gMf,
+          fw: gFw,
+          gk: gGk,
+          graduating: { df: gDf, mf: gMf, fw: gFw, gk: gGk, count: gCnt },
+          total,
+          class_summary: cleanText(rr.class_summary || ''),
+          perspective: cleanText(rr.perspective || ''),
+          note: cleanText(rr.note || '')
+        };
+      })()
     };
   }
 
@@ -685,7 +720,8 @@
         title: '住居・食事・生活支援',
         rows: [
           { label: '学生寮', html: d.life.dorm ? esc(d.life.dorm) : '' },
-          { label: '食事・支援', html: d.life.meals_support ? esc(d.life.meals_support) : '' }
+          { label: '食事・支援', html: d.life.meals_support ? esc(d.life.meals_support) : '' },
+          { label: '生活支援', html: d.life.campus_support ? esc(d.life.campus_support) : '' }
         ]
       }
     ]);
@@ -735,20 +771,22 @@
           { label: '区分・規模', html: d.academics.type_size ? esc(d.academics.type_size) : '' },
           { label: '人種・構成', html: demoHtml },
           { label: '学内給付', html: d.academics.aid ? esc(d.academics.aid) : '' },
-          { label: 'その他', html: d.academics.other ? esc(d.academics.other) : '' }
+          { label: '評価・特徴', html: d.academics.other ? esc(d.academics.other) : '' }
         ]
       },
       {
         title: '専攻と学び',
         rows: [
           { label: '学位・分野', html: d.academics.majors ? esc(d.academics.majors) : '' },
+          { label: '学びの特徴', html: d.academics.learning_style ? esc(d.academics.learning_style) : '' },
           { label: '実践・就業', html: d.academics.career ? esc(d.academics.career) : '' }
         ]
       },
       {
         title: '卒業後の収入',
         rows: [
-          { label: '5年後収入', html: earnHtml }
+          { label: '5年後収入', html: earnHtml },
+          { label: '進路・ROI', html: d.academics.outcomes_note ? esc(d.academics.outcomes_note) : '' }
         ]
       }
     ]);
@@ -767,15 +805,28 @@
 
     // 06 Roster
     const r = d.roster_2026;
-    const hasRosterCounts = [r.df, r.mf, r.fw, r.gk].some(v => v !== null && v !== undefined);
-    const rosterBarHtml = hasRosterCounts
-      ? `<div class="v22-roster-bar">${
-          [['DF', r.df], ['MF', r.mf], ['FW', r.fw], ['GK', r.gk]].map(([pos, cnt]) =>
-            `<div class="v22-roster-item"><span>${pos}</span><b>${cnt === null ? '—' : cnt + '名'}</b></div>`
-          ).join('')
-        }</div><p class="v22-roster-note">${esc(r.note || '2026年公式ロスターの最上級生（Senior／Grad）人数。')}</p>`
-      : '<p class="v22-roster-note">2026年公式ロスターの最上級生人数は確認中。</p>';
+    const fmtCnt = v => (Number.isInteger(v) ? `${v}名` : '—');
+    const hasTotal = Boolean(r.total && [r.total.df, r.total.mf, r.total.fw, r.total.gk, r.total.count].some(Number.isInteger));
+    const hasGrad = [r.df, r.mf, r.fw, r.gk].some(Number.isInteger);
+    const gradTotal = Number.isInteger(r.graduating?.count) ? r.graduating.count : null;
+    let rosterBarHtml = '<p class="v22-roster-note">2026年公式ロスター人数は確認中。</p>';
+    if (hasTotal || hasGrad) {
+      const totalRow = hasTotal
+        ? `<tr class="v22-roster-row-all"><th scope="row">全体ロスター</th><td>${fmtCnt(r.total.df)}</td><td>${fmtCnt(r.total.mf)}</td><td>${fmtCnt(r.total.fw)}</td><td>${fmtCnt(r.total.gk)}</td><td class="v22-roster-total-cell">${fmtCnt(r.total.count)}</td></tr>`
+        : '';
+      const gradRow = hasGrad
+        ? `<tr class="v22-roster-row-grad"><th scope="row">卒業見込 (Sr/Gr)</th><td>${fmtCnt(r.df)}</td><td>${fmtCnt(r.mf)}</td><td>${fmtCnt(r.fw)}</td><td>${fmtCnt(r.gk)}</td><td class="v22-roster-total-cell">${fmtCnt(gradTotal)}</td></tr>`
+        : '';
+      const notes = [
+        hasTotal && r.total.other ? `<p class="v22-roster-note">※全体ロスターには上記に加え ${esc(r.total.other)} を含む。</p>` : '',
+        r.class_summary ? `<p class="v22-roster-detail"><b>学年・構成：</b>${esc(r.class_summary)}</p>` : '',
+        r.perspective ? `<p class="v22-roster-detail"><b>編入の視点：</b>${esc(r.perspective)}</p>` : '',
+        (!r.class_summary && !r.perspective) ? `<p class="v22-roster-note">${esc(r.note || '2026年公式ロスターの最上級生（Senior／Grad）人数。')}</p>` : ''
+      ].filter(Boolean).join('');
+      rosterBarHtml = `<table class="v22-roster-table"><colgroup><col class="v22-roster-lbl"><col><col><col><col><col class="v22-roster-sum"></colgroup><thead><tr><th>区分</th><th>DF</th><th>MF</th><th>FW</th><th>GK</th><th>計</th></tr></thead><tbody>${totalRow}${gradRow}</tbody></table>${notes ? `<div class="v22-roster-notes">${notes}</div>` : ''}`;
+    }
 
+    const colGroupHtml = '<colgroup><col class="v22-col-label"><col></colgroup>';
     return `
 <article class="sheet sheet-v22" id="${esc(d.slug)}" data-crm-id="${esc(d.university_id ?? '')}" data-updated="${esc(d.updated_at)}" style="--primary:${esc(primary)};--accent:${esc(accent)};--navy:${esc(primary)};--spirit:${esc(accent)}">
   <header class="v22-head">
@@ -793,11 +844,11 @@
     <div class="v22-col v22-col-left">
       <section class="v22-sec v22-sec-01">
         <h3><span class="v22-num">01</span> サッカー｜戦術・成績・施設</h3>
-        <table class="v22-table"><tbody>${sec01Rows}</tbody></table>
+        <table class="v22-table">${colGroupHtml}<tbody>${sec01Rows}</tbody></table>
       </section>
       <section class="v22-sec v22-sec-02">
         <h3><span class="v22-num">02</span> 寮と暮らし｜街・住居・アクセス</h3>
-        <table class="v22-table"><tbody>${sec02Rows}</tbody></table>
+        <table class="v22-table">${colGroupHtml}<tbody>${sec02Rows}</tbody></table>
       </section>
       <section class="v22-sec v22-sec-03">
         <h3><span class="v22-num">03</span> 費用｜年間総額・学費・寮費・保険</h3>
@@ -812,7 +863,7 @@
       ${visualsHtml}
       <section class="v22-sec v22-sec-04">
         <h3><span class="v22-num">04</span> 学校と学びの特徴｜卒業後の収入</h3>
-        <table class="v22-table"><tbody>${sec04Rows}</tbody></table>
+        <table class="v22-table">${colGroupHtml}<tbody>${sec04Rows}</tbody></table>
       </section>
       <section class="v22-sec v22-sec-05">
         <h3><span class="v22-num">05</span> コーチ｜指導スタッフ・連絡先</h3>
