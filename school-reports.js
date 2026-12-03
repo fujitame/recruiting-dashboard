@@ -222,7 +222,8 @@ function mountReport(main,row,showToolbar=true){
       instagramUrl:officialInstagramQR[row.slug]?.url||'',
       facilityPhoto:officialFacilityPhotos[row.slug]||null,
       legacyVisuals:legacyEl?window.SchoolReportV22.extractVisualsFromArticle(legacyEl):null,
-      legacyLogoUrl:legacyEl?.querySelector('.sheet-head .school-logo')?.getAttribute('src')||''
+      legacyLogoUrl:legacyEl?.querySelector('.sheet-head .school-logo')?.getAttribute('src')||'',
+      legacyCoachPhotos:legacyEl?window.SchoolReportV22.extractLegacyCoachPhotos(legacyEl):[]
     };
     const data=row.report?.v22
       ?window.SchoolReportV22.buildV22Data(row.report.v22,row,extras)

@@ -232,6 +232,15 @@
     };
   }
 
+  function extractLegacyCoachPhotos(articleEl) {
+    if (!articleEl) return [];
+    return [...articleEl.querySelectorAll('.coaches05 .staff')].map(st => ({
+      name: cleanText(st.querySelector('strong')?.textContent || ''),
+      email: cleanText(st.querySelector('a[href^="mailto:"]')?.textContent || ''),
+      photo_url: upgradeSidearmPhotoUrl(st.querySelector('img')?.getAttribute('src') || '')
+    })).filter(c => c.photo_url);
+  }
+
   function extractLegacyReport(articleEl, row = {}, extras = {}) {
     if (!articleEl) return buildV22Data({}, row, extras);
     const styleColors = parseStyleColors(articleEl.getAttribute('style'));
@@ -538,12 +547,26 @@
       buildGoogleMapsTransitUrl(nameEn, visuals.map_label, row.latitude, row.longitude)
     );
 
-    const coaches = (Array.isArray(v22.coaches) ? v22.coaches : []).slice(0, 2).map(c => ({
-      name: cleanText(c?.name || ''),
-      role: cleanText(c?.role || ''),
-      email: cleanText(c?.email || ''),
-      photo_url: upgradeSidearmPhotoUrl(c?.photo_url || '')
-    }));
+    const legacyCoachPhotos = Array.isArray(extras.legacyCoachPhotos) ? extras.legacyCoachPhotos : [];
+    const coaches = (Array.isArray(v22.coaches) ? v22.coaches : []).slice(0, 2).map((c, idx) => {
+      const name = cleanText(c?.name || '');
+      const email = cleanText(c?.email || '');
+      let photoUrl = upgradeSidearmPhotoUrl(c?.photo_url || '');
+      if (!photoUrl && legacyCoachPhotos.length) {
+        const em = email.toLowerCase();
+        const nm = name.toLowerCase();
+        const match = (em && legacyCoachPhotos.find(p => (p.email || '').toLowerCase() === em))
+          || (nm && legacyCoachPhotos.find(p => (p.name || '').toLowerCase() === nm))
+          || legacyCoachPhotos[idx];
+        if (match?.photo_url) photoUrl = upgradeSidearmPhotoUrl(match.photo_url);
+      }
+      return {
+        name,
+        role: cleanText(c?.role || ''),
+        email,
+        photo_url: photoUrl
+      };
+    });
 
     return {
       schema: 'v2.2',
@@ -818,7 +841,7 @@
         ? `<tr class="v22-roster-row-grad"><th scope="row">卒業見込 (Sr/Gr)</th><td>${fmtCnt(r.df)}</td><td>${fmtCnt(r.mf)}</td><td>${fmtCnt(r.fw)}</td><td>${fmtCnt(r.gk)}</td><td class="v22-roster-total-cell">${fmtCnt(gradTotal)}</td></tr>`
         : '';
       const notes = [
-        hasTotal && r.total.other ? `<p class="v22-roster-note">※全体ロスターには上記に加え ${esc(r.total.other)} を含む。</p>` : '',
+        hasTotal && r.total.other ? `<p class="v22-roster-note">${esc(r.total.other.startsWith('※') ? r.total.other : `※全体ロスターには上記に加え ${r.total.other} を含む。`)}</p>` : '',
         r.class_summary ? `<p class="v22-roster-detail"><b>学年・構成：</b>${esc(r.class_summary)}</p>` : '',
         r.perspective ? `<p class="v22-roster-detail"><b>編入の視点：</b>${esc(r.perspective)}</p>` : '',
         (!r.class_summary && !r.perspective) ? `<p class="v22-roster-note">${esc(r.note || '2026年公式ロスターの最上級生（Senior／Grad）人数。')}</p>` : ''
@@ -890,6 +913,7 @@
     coachPlaceholderSvg,
     buildGoogleMapsTransitUrl,
     buildV22Data,
+    extractLegacyCoachPhotos,
     extractLegacyReport,
     extractVisualsFromArticle,
     renderV22Sheet

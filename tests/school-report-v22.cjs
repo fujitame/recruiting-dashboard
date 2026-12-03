@@ -150,6 +150,30 @@ assert.ok(richHtml.includes('>進路・ROI<'));
 const fallbackBuilt = V22.extractLegacyReport(null, { university_id: 998, slug: 'school-998', school_name: 'Fallback Univ' });
 assert.equal(fallbackBuilt.costs.total_usd, 1362);
 
+// 2c. Verify legacyCoachPhotos inheritance and '※'-prefixed total.other formatting
+const inheritedData = V22.buildV22Data({
+  name_en: 'Inherit Test Univ',
+  coaches: [
+    { name: 'Coach One', role: 'Head Coach', email: 'ONE@example.edu', photo_url: '' },
+    { name: 'Coach Two', role: 'Assistant Coach', email: 'two@example.edu', photo_url: '' }
+  ],
+  roster_2026: {
+    total: { count: 20, df: 6, mf: 6, fw: 6, gk: 2, other: '※複合表記は第1表記で集計。' },
+    graduating: { count: 4, df: 1, mf: 1, fw: 1, gk: 1 },
+    df: 1, mf: 1, fw: 1, gk: 1
+  }
+}, { university_id: 997, slug: 'school-997' }, {
+  legacyCoachPhotos: [
+    { name: 'Coach One', email: 'one@example.edu', photo_url: 'data:image/png;base64,AAA' },
+    { name: 'Coach Two', email: '', photo_url: 'https://example.edu/two.jpg?width=64' }
+  ]
+});
+assert.equal(inheritedData.coaches[0].photo_url, 'data:image/png;base64,AAA');
+assert.equal(inheritedData.coaches[1].photo_url, 'https://example.edu/two.jpg?width=300');
+const inheritedHtml = V22.renderV22Sheet(inheritedData);
+assert.ok(inheritedHtml.includes('>※複合表記は第1表記で集計。</p>'));
+assert.ok(!inheritedHtml.includes('※全体ロスターには上記に加え ※'));
+
 // 3. Static HTML/CSS wiring sanity check
 const css = fs.readFileSync(path.join(__dirname, '..', 'school-reports.css'), 'utf8');
 assert.ok(css.includes('.sheet-v22'));
