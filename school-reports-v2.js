@@ -599,14 +599,31 @@
         meals_support: cleanText(v22.life?.meals_support || ''),
         campus_support: cleanText(v22.life?.campus_support || '')
       },
-      costs: {
-        items: normalizedItems,
-        total_usd: totalUsd,
-        total_display: totalUsd > 0 ? formatUsd(totalUsd) : '要確認',
-        total_jpy_display: totalUsd > 0 ? `（${formatJpyApprox(totalUsd)}）` : '',
-        partial_warning: hasUnknownCost,
-        note: cleanText(v22.costs?.note || '')
-      },
+      costs: (() => {
+        const rw = v22.costs?.waiver_total;
+        let waiverTotal = null;
+        if (rw && typeof rw === 'object') {
+          const wAmt = parseUsd(rw.amount_usd);
+          if (wAmt !== null && wAmt > 0) {
+            waiverTotal = {
+              label: cleanText(rw.label || '州内学費適用時（奨学金要件充足時）'),
+              amount_usd: wAmt,
+              display: formatUsd(wAmt),
+              jpy_display: `（${formatJpyApprox(wAmt)}）`,
+              detail: cleanText(rw.detail || '')
+            };
+          }
+        }
+        return {
+          items: normalizedItems,
+          total_usd: totalUsd,
+          total_display: totalUsd > 0 ? formatUsd(totalUsd) : '要確認',
+          total_jpy_display: totalUsd > 0 ? `（${formatJpyApprox(totalUsd)}）` : '',
+          waiver_total: waiverTotal,
+          partial_warning: hasUnknownCost,
+          note: cleanText(v22.costs?.note || '')
+        };
+      })(),
       visuals,
       academics: {
         type_size: cleanText(v22.academics?.type_size || ''),
@@ -758,6 +775,9 @@
       d.costs.partial_warning ? '一部項目未確認。' : '',
       d.costs.note
     ].filter(Boolean).join(' ');
+    const waiverHtml = d.costs.waiver_total
+      ? `<div class="v22-cost-alt"><div class="v22-cost-alt-head"><span>★${esc(d.costs.waiver_total.label)}</span><b>${esc(d.costs.waiver_total.display)}<span>${esc(d.costs.waiver_total.jpy_display)}</span></b></div>${d.costs.waiver_total.detail ? `<div class="v22-cost-alt-detail">${esc(d.costs.waiver_total.detail)}</div>` : ''}</div>`
+      : '';
 
     // Visuals (top-right): Stadium top, Weight Room bottom, Map right
     const photoSlot = (url, caption, fallbackLabel, role) => {
@@ -878,6 +898,7 @@
         <div class="v22-cost-box">
           <table class="v22-cost-table"><tbody>${costRowsHtml}</tbody></table>
           <div class="v22-cost-total"><span>年間参考総額（奨学金前）</span><b>${esc(d.costs.total_display)}<span>${esc(d.costs.total_jpy_display)}</span></b></div>
+          ${waiverHtml}
           <p class="v22-cost-note">${esc(costNoteCombined)}</p>
         </div>
       </section>

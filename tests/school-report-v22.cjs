@@ -112,6 +112,7 @@ assert.ok(!html.includes('>評価・特徴<'));
 assert.ok(!html.includes('>学びの特徴<'));
 assert.ok(!html.includes('>実践・就業<'));
 assert.ok(!html.includes('>進路・ROI<'));
+assert.ok(!html.includes('v22-cost-alt')); // omitted when costs.waiver_total absent
 // Personal / excluded legacy copy must NEVER appear
 assert.ok(!html.includes('$15,000'));
 assert.ok(!html.includes('編入要件'));
@@ -173,6 +174,24 @@ assert.equal(inheritedData.coaches[1].photo_url, 'https://example.edu/two.jpg?wi
 const inheritedHtml = V22.renderV22Sheet(inheritedData);
 assert.ok(inheritedHtml.includes('>※複合表記は第1表記で集計。</p>'));
 assert.ok(!inheritedHtml.includes('※全体ロスターには上記に加え ※'));
+
+// 2d. Verify costs.waiver_total (TX in-state tuition callout)
+const waiverData = V22.buildV22Data({
+  ...sampleV22,
+  costs: {
+    ...sampleV22.costs,
+    waiver_total: {
+      label: 'TX州内学費適用時（$1,000以上奨学金獲得時）',
+      amount_usd: 35834,
+      detail: '州内学費・必須費$14,664適用'
+    }
+  }
+}, { university_id: 996, slug: 'school-996' });
+const waiverHtml = V22.renderV22Sheet(waiverData);
+assert.ok(waiverHtml.includes('v22-cost-alt'));
+assert.ok(waiverHtml.includes('★TX州内学費適用時（$1,000以上奨学金獲得時）'));
+assert.ok(waiverHtml.includes('$35,834'));
+assert.ok(waiverHtml.includes('約566万円'));
 
 // 3. Static HTML/CSS wiring sanity check
 const css = fs.readFileSync(path.join(__dirname, '..', 'school-reports.css'), 'utf8');
