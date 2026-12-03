@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const QR = require(path.join(__dirname, '..', 'qr-svg.js'));
 const V22 = require(path.join(__dirname, '..', 'school-reports-v2.js'));
@@ -202,6 +203,20 @@ for (const page of ['school-report.html', 'school-reports.html']) {
   const src = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
   assert.ok(src.includes('qr-svg.js'), `${page} loads qr-svg.js`);
   assert.ok(src.includes('school-reports-v2.js'), `${page} loads school-reports-v2.js`);
+  assert.ok(src.includes('school-reports.js?v=20261204-v22e'), `${page} uses updated v22e cache-bust`);
 }
 
-console.log('PASS: QR SVG generator, v2.2 renderer/fallback constants, and CSS/HTML wiring verified.');
+// 4. Verify school-reports.js only treats a school as closed when ALL contact rows are closed/not_a_fit
+const reportsJs = fs.readFileSync(path.join(__dirname, '..', 'school-reports.js'), 'utf8');
+const helperMatch = reportsJs.match(/function isSchoolAllContactsClosed\([\s\S]*?\n\}/);
+assert.ok(helperMatch, 'isSchoolAllContactsClosed helper must exist in school-reports.js');
+const helperCtx = {};
+vm.runInNewContext(helperMatch[0], helperCtx);
+assert.equal(helperCtx.isSchoolAllContactsClosed([{ contact_status: 'responded' }, { contact_status: 'not_a_fit' }]), false); // Sul Ross State case
+assert.equal(helperCtx.isSchoolAllContactsClosed([{ contact_status: 'closed' }, { contact_status: 'contacted' }]), false); // UNG case
+assert.equal(helperCtx.isSchoolAllContactsClosed([{ contact_status: 'contacted' }, { contact_status: 'contacted' }, { contact_status: 'closed' }]), false); // St. Mary's TX case
+assert.equal(helperCtx.isSchoolAllContactsClosed([{ contact_status: 'closed' }, { contact_status: 'not_a_fit' }]), true); // Fully closed school
+assert.equal(helperCtx.isSchoolAllContactsClosed([]), false);
+assert.ok(reportsJs.includes('if(reportReader)await renderReportReader(allRows,session,token);else renderReportIndex(allRows.filter(r=>!r.is_closed));'));
+
+console.log('PASS: QR SVG generator, v2.2 renderer/fallback constants, closed-contact visibility rule, and CSS/HTML wiring verified.');
