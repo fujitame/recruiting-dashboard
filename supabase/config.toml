@@ -61,3 +61,8 @@ entrypoint = "./functions/recruiting-gmail-followup-batch-worker/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/recruiting-email-events/index.ts"
+
+[functions.profile-track]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/profile-track/index.ts"

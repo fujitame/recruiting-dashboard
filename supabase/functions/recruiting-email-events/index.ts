@@ -26,7 +26,7 @@ Deno.serve(async req=>{
  if(req.method==="GET"&&valid){
   try{await db.rpc(event==="youtube"?"record_recruiting_youtube_signal":"record_recruiting_email_signal",{p_token_hash:await trackingTokenHash(token),...(event==="youtube"?{}:{p_event:event}),p_automated:automated(req)});}catch{}
  }
- if(event==="profile")return new Response(null,{status:302,headers:{...cache,location:RECRUITING_PROFILE_URL+(valid?"#rt="+token:"")}});
+ if(event==="profile")return new Response(null,{status:302,headers:{...cache,location:RECRUITING_PROFILE_URL+(valid?"?t="+token+"#rt="+token:"")}});
  if(event==="youtube"){
   let video="kG2G7fUz1SI";
   if(valid){try{
