@@ -104,7 +104,7 @@ export default {
     // This keeps AI replies in sync with the same source used by the dashboard.
     const { data: playerProfile, error: playerProfileError } = await supabase
       .from("player_profile")
-      .select("player_name,current_school,primary_position,secondary_positions,gpa,expected_transfer,highlight_video_1_id")
+      .select("player_name,current_school,primary_position,secondary_positions,gpa,expected_transfer,ncaa_id,highlight_video_1_id")
       .eq("id", "akihiro-fujikawa")
       .maybeSingle();
 
@@ -174,6 +174,7 @@ export default {
       secondary_positions: safeText(playerProfile?.secondary_positions)||"WB / LM",
       transfer_target: safeText(playerProfile?.expected_transfer)||"Fall 2027",
       gpa: playerProfile?.gpa??"3.28",
+      ncaa_id: safeText(playerProfile?.ncaa_id) || "2506636413",
       profile_url: "https://fujitame.github.io/profile/",
       highlight_video: highlightVideoUrl,
     };
