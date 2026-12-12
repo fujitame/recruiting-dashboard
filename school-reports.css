@@ -76,8 +76,8 @@
 .sheet-v22 *{box-sizing:border-box}
 .v22-head{background:var(--primary);color:#fff;padding:5px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:3px solid var(--accent);border-radius:3px}
 .v22-head-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
-.v22-logo-box{width:66px;height:66px;flex:none;background:var(--primary);border:1px solid rgba(255,255,255,.22);border-radius:3px;padding:4px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.v22-logo-img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 0 1px rgba(255,255,255,.45))}
+.v22-logo-box{width:66px;height:66px;flex:none;background:var(--primary);border:1px solid rgba(255,255,255,.22);border-radius:3px;padding:5px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.v22-logo-img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(.8px .8px 0 #fff) drop-shadow(-.8px .8px 0 #fff) drop-shadow(.8px -.8px 0 #fff) drop-shadow(-.8px -.8px 0 #fff) drop-shadow(0 0 1.5px rgba(255,255,255,.85))}
 .v22-logo-monogram{font-size:22px;font-weight:900;color:#fff;letter-spacing:-.02em}
 .v22-titles{min-width:0;flex:1}
 .v22-titles h2{margin:0;color:#fff;font-size:18.5px;line-height:1.12;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
