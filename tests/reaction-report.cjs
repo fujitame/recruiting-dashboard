@@ -1,0 +1,279 @@
+'use strict';
+
+const fs = require('fs');
+const assert = require('assert');
+const engine = require('../reaction-report.js');
+
+const html = fs.readFileSync('reaction-report.html', 'utf8');
+const js = fs.readFileSync('reaction-report.js', 'utf8');
+
+// 1. Static HTML & Read-Only Safety Checks
+assert.ok(html.includes('<meta name="robots" content="noindex, nofollow">'), 'Must include noindex, nofollow');
+for (const forbidden of ['.insert(', '.update(', '.delete(', '.upsert(', '.rpc(', '.functions.invoke(']) {
+  assert.ok(!js.includes(forbidden), `Read-only violation: found ${forbidden} in reaction-report.js`);
+}
+
+// 2. Region mapping parity with index.html
+assert.strictEqual(engine.candidateRegion({ id: 1, region_code: 'naia-ca' }), 'ca');
+assert.strictEqual(engine.candidateRegion({ id: 2, region_code: 'pa' }), 'east');
+assert.strictEqual(engine.candidateRegion({ id: 3, region_code: 'nj' }), 'east');
+assert.strictEqual(engine.candidateRegion({ id: 4, region_code: 'ny' }), 'east');
+assert.strictEqual(engine.candidateRegion({ id: 52, region_code: 'top' }), 'ca');
+assert.strictEqual(engine.candidateRegion({ id: 54, region_code: 'top' }), 'midwest');
+assert.strictEqual(engine.candidateRegion({ id: 55, region_code: 'top' }), 'east');
+assert.strictEqual(engine.candidateRegion({ id: 60, region_code: 'other_public' }), 'other_public');
+
+// 3. Synthetic dataset covering all 4 ranks, bot exclusion, 30-min revisit, late-night, deliveries without tracking
+const universities = [
+  { id: 1, name: 'UCLA', region_code: 'ca', division: 'NCAA D1', conference: 'Big Ten', is_active: true, is_test: false },
+  { id: 2, name: 'UC Irvine', region_code: 'ca', division: 'NCAA D1', conference: 'Big West', is_active: true, is_test: false },
+  { id: 3, name: 'Biola University', region_code: 'naia-ca', division: 'NCAA D2', conference: 'PacWest', is_active: true, is_test: false },
+  { id: 4, name: 'Tampa', region_code: 'fl', division: 'NCAA D2', conference: 'SSC', is_active: true, is_test: false },
+  { id: 5, name: 'Westcliff', region_code: 'naia-ca', division: 'NAIA', conference: 'Cal Pac', is_active: true, is_test: false },
+  { id: 6, name: 'Barry University', region_code: 'fl', division: 'NCAA D2', conference: 'SSC', is_active: true, is_test: false },
+  { id: 901, name: 'Test School', region_code: 'ca', division: 'NCAA D1', conference: 'Test', is_active: true, is_test: true },
+];
+
+const contacts = [
+  { id: 'c1', university_id: 1, coach_role: 'head_coach', coach_name: 'Coach A', coach_email: 'a@ucla.edu', contact_status: 'responded' },
+  { id: 'c2', university_id: 2, coach_role: 'head_coach', coach_name: 'Coach B', coach_email: 'b@uci.edu', contact_status: 'contacted' },
+  { id: 'c3', university_id: 3, coach_role: 'assistant_coach', coach_name: 'Coach C', coach_email: 'c@biola.edu', contact_status: 'contacted' },
+  { id: 'c4', university_id: 4, coach_role: 'head_coach', coach_name: 'Coach D', coach_email: 'd@ut.edu', contact_status: 'contacted' },
+  { id: 'c5', university_id: 5, coach_role: 'head_coach', coach_name: 'Coach E', coach_email: 'e@westcliff.edu', contact_status: 'contacted' },
+  { id: 'c6', university_id: 6, coach_role: 'head_coach', coach_name: 'Coach F', coach_email: 'f@barry.edu', contact_status: 'contacted' },
+];
+
+const history = [
+  {
+    id: 'h1',
+    contact_id: 'c1',
+    event_type: 'reply_received',
+    event_at: '2026-12-16T02:00:00Z',
+    gmail_message_at: '2026-12-16T02:00:00Z',
+    note: '件名: Re: Fall 2027 / Thanks Akihiro, please send spring schedule.',
+  },
+];
+
+// Sent baseline: 2026-12-15T00:00:00Z (= 2026-12-15 09:00 JST)
+const tracking = [
+  {
+    id: 't1',
+    contact_id: 'c1',
+    university_id: 1,
+    stage: 'follow_up_1',
+    is_test: false,
+    status: 'sent',
+    sent_at: '2026-12-15T00:00:00Z',
+    created_at: '2026-12-15T00:00:00Z',
+    first_profile_at: '2026-12-15T05:00:00Z',
+  },
+  {
+    id: 't2',
+    contact_id: 'c2',
+    university_id: 2,
+    stage: 'follow_up_1',
+    is_test: false,
+    status: 'sent',
+    sent_at: '2026-12-15T00:00:00Z',
+    created_at: '2026-12-15T00:00:00Z',
+    // 35m after send, then 12h after send, then 24h after send (all >= 30m apart)
+    first_profile_at: '2026-12-15T00:35:00Z',
+    last_profile_at: '2026-12-15T12:00:00Z', // 04:00 PST (late night!)
+    first_youtube_at: '2026-12-16T00:00:00Z',
+  },
+  {
+    id: 't3',
+    contact_id: 'c3',
+    university_id: 3,
+    stage: 'initial',
+    is_test: false,
+    status: 'sent',
+    sent_at: '2026-12-15T00:00:00Z',
+    created_at: '2026-12-15T00:00:00Z',
+    // 25s bot open (must be excluded when bot exclusion is ON)
+    first_open_at: '2026-12-15T00:00:25Z',
+    // single profile view 2 hours later (normal reaction, NOT revisit)
+    first_profile_at: '2026-12-15T02:00:00Z',
+  },
+  {
+    id: 't4',
+    contact_id: 'c4',
+    university_id: 4,
+    stage: 'initial',
+    is_test: false,
+    status: 'sent',
+    sent_at: '2026-12-15T00:00:00Z',
+    created_at: '2026-12-15T00:00:00Z',
+    // Only a 45s bot open -> should classify as "反応なし"
+    first_open_at: '2026-12-15T00:00:45Z',
+  },
+  {
+    id: 't5',
+    contact_id: 'c5',
+    university_id: 5,
+    stage: 'follow_up_1',
+    is_test: false,
+    status: 'sent',
+    sent_at: '2026-12-15T00:00:00Z',
+    created_at: '2026-12-15T00:00:00Z',
+    first_profile_at: '2026-12-15T03:00:00Z',
+  },
+  {
+    id: 't901',
+    contact_id: 'c901',
+    university_id: 901,
+    stage: 'initial',
+    is_test: true,
+    status: 'sent',
+    sent_at: '2026-12-15T00:00:00Z',
+    created_at: '2026-12-15T00:00:00Z',
+  },
+];
+
+const signals = [
+  {
+    tracking_id: 't5',
+    event: 'video_30s',
+    video_slot: 'primary',
+    first_at: '2026-12-15T03:05:00Z',
+    last_at: '2026-12-15T03:05:00Z',
+    signals: 1,
+  },
+  {
+    tracking_id: 't5',
+    event: 'resume_click',
+    video_slot: '',
+    first_at: '2026-12-15T03:06:00Z',
+    last_at: '2026-12-15T03:06:00Z',
+    signals: 1,
+  },
+];
+
+const deliveries = [
+  {
+    id: 'd2',
+    university_id: 2,
+    stage: 'follow_up_1',
+    status: 'sent',
+    sent_at: '2026-12-15T00:00:00Z',
+    school_timezone: 'America/Los_Angeles',
+    tracking_id: 't2',
+  },
+  {
+    // Sent delivery with tracking_id = null (like the 35 legacy/null deliveries in DB)
+    id: 'd6',
+    university_id: 6,
+    stage: 'initial',
+    recipient_email: 'f@barry.edu',
+    contact_ids: ['c6'],
+    status: 'sent',
+    sent_at: '2026-12-14T00:00:00Z',
+    school_timezone: 'America/New_York',
+    tracking_id: null,
+  },
+];
+
+const baseFilters = {
+  startDate: '2026-12-14',
+  endDate: '2026-12-21',
+  region: 'all',
+  division: 'all',
+  favOnly: false,
+  excludeBotOpens: true,
+};
+
+const nowMs = Date.parse('2026-12-18T00:00:00Z');
+const model = engine.buildReportModel({
+  universities,
+  favIds: [2, 4],
+  contacts,
+  history,
+  pipeline: [{ university_id: 1, recruiting_stage: 'id_camp_candidate' }],
+  tracking,
+  signals,
+  deliveries,
+  profileEvents: [],
+  filters: baseFilters,
+  nowMs,
+});
+
+// Verify counts: 6 active non-test schools sent
+assert.strictEqual(model.kpis.totalSent, 6);
+assert.strictEqual(model.kpis.divCounts['NCAA D1'], 2);
+assert.strictEqual(model.kpis.divCounts['NCAA D2'], 3);
+assert.strictEqual(model.kpis.divCounts.NAIA, 1);
+assert.strictEqual(model.kpis.totalReplied, 1);
+assert.strictEqual(model.kpis.totalStrong, 2); // UC Irvine (revisit) + Westcliff (video_30s + resume_click)
+assert.strictEqual(model.kpis.totalNormal, 1); // Biola
+assert.strictEqual(model.kpis.totalNoReaction, 2); // Tampa (bot-only) + Barry (delivery without tracking)
+assert.strictEqual(model.kpis.excludedBotEventsTotal, 2); // t3 25s open + t4 45s open
+
+// Verify UC Irvine revisit & late-night detection
+const uci = model.strongList.find((x) => x.uni.id === 2);
+assert.ok(uci, 'UC Irvine should be in strongList');
+assert.ok(uci.revisitSummary.includes('再訪3回: 送信後35m, 12h, 24h'), `Unexpected revisitSummary: ${uci.revisitSummary}`);
+assert.strictEqual(uci.hasLateNightAccess, true, '04:00 PST access should flag late-night');
+
+// Verify Westcliff strong signals
+const westcliff = model.strongList.find((x) => x.uni.id === 5);
+assert.ok(westcliff, 'Westcliff should be in strongList');
+assert.ok(westcliff.lineSummary.includes('動画30秒以上再生') && westcliff.lineSummary.includes('Resume DL'));
+
+// Verify Replied list & pipeline stage
+assert.strictEqual(model.repliedList[0].uni.id, 1);
+assert.ok(model.repliedList[0].crmStatus.includes('IDキャンプ候補'));
+
+// Verify No-reaction list & elapsed days
+const barry = model.noReactionList.find((x) => x.uni.id === 6);
+const tampa = model.noReactionList.find((x) => x.uni.id === 4);
+assert.ok(barry && barry.zeroReactionDays === 4, 'Barry sent 12/14 -> 4 days by 12/18');
+assert.ok(tampa && tampa.zeroReactionDays === 3, 'Tampa sent 12/15 -> 3 days by 12/18');
+assert.ok(tampa.crmNote.includes('1分以内自動アクセス1件除外'));
+
+// Verify LINE report text formats
+const strongLine = engine.formatStrongReactionLineText(model);
+assert.ok(strongLine.includes('【12/14〜12/21 メール反応速報（強い反応・未返信）】'));
+assert.ok(strongLine.includes('UC Irvine (NCAA D1 / Big West)'));
+assert.ok(strongLine.includes('Westcliff (NAIA / Cal Pac)'));
+
+const repliedLine = engine.formatRepliedLineText(model);
+assert.ok(repliedLine.includes('【12/14〜12/21 大学返信のご報告（1校）】'));
+assert.ok(repliedLine.includes('UCLA (NCAA D1)｜返信日：12/16｜担当：Coach A (HC)'));
+
+// Verify bot exclusion OFF shows bot logs in activityLog WITHOUT changing school classification
+const modelWithBots = engine.buildReportModel({
+  universities,
+  favIds: [2, 4],
+  contacts,
+  history,
+  pipeline: [],
+  tracking,
+  signals,
+  deliveries,
+  profileEvents: [],
+  filters: { ...baseFilters, excludeBotOpens: false },
+  nowMs,
+});
+assert.strictEqual(modelWithBots.kpis.totalStrong, 2);
+assert.strictEqual(modelWithBots.kpis.totalNoReaction, 2);
+assert.strictEqual(modelWithBots.activityLog.filter((e) => e.isBot).length, 2);
+
+// Verify Fav + Region filters
+const favModel = engine.buildReportModel({
+  universities,
+  favIds: [2, 4],
+  contacts,
+  history,
+  pipeline: [],
+  tracking,
+  signals,
+  deliveries,
+  profileEvents: [],
+  filters: { ...baseFilters, favOnly: true, region: 'ca' },
+  nowMs,
+});
+assert.strictEqual(favModel.kpis.totalSent, 1);
+assert.strictEqual(favModel.strongList.length, 1);
+assert.strictEqual(favModel.strongList[0].uni.name, 'UC Irvine');
+
+console.log('PASS: reaction-report engine, safety, bot-exclusion, 30m revisit, 4-rank classification, LINE formatters, and filters');

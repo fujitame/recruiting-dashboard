@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>送信反応レポート｜Akihiro Recruiting</title>
+  <link rel="stylesheet" href="reaction-report.css?v=20261214-1">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="recruiting-status.js?v=20261112-step1" defer></script>
+  <script src="reaction-report.js?v=20261214-1" defer></script>
+</head>
+<body>
+  <section id="gate" class="auth-gate" hidden>
+    <div class="auth-card">
+      <h2>送信反応レポート</h2>
+      <p class="auth-sub">ダッシュボードと同じメールアドレス・パスワードでログインしてください。</p>
+      <form id="login-form">
+        <div class="auth-field">
+          <label for="email">メールアドレス</label>
+          <input id="email" type="email" autocomplete="username" required placeholder="Email">
+        </div>
+        <div class="auth-field">
+          <label for="password">パスワード</label>
+          <input id="password" type="password" autocomplete="current-password" required placeholder="Password">
+        </div>
+        <button id="login-submit" class="auth-submit" type="submit">ログイン</button>
+        <p id="login-error" class="auth-error" role="alert"></p>
+      </form>
+      <p class="auth-note">認証はSupabase Auth、データはRow Level Security (RLS)で保護されています（読み取り専用）。</p>
+      <a class="auth-back" href="index.html">← ダッシュボードへ戻る</a>
+    </div>
+  </section>
+
+  <div id="report-status" class="report-status screen-only" role="status">ログイン状態を確認しています…</div>
+
+  <div id="print-preview-banner" class="print-preview-banner screen-only" hidden>
+    <span>🖨️ <strong>A4縦 印刷レイアウト確認モード</strong> — 点線「Page Break」が別ページの区切り位置です。</span>
+    <div class="print-preview-banner-actions">
+      <button type="button" id="preview-print-btn" class="btn btn-primary">🖨️ A4 PDF印刷 / 保存</button>
+      <button type="button" id="preview-exit-btn" class="btn btn-outline">通常表示に戻す</button>
+    </div>
+  </div>
+
+  <div id="report-app" hidden></div>
+
+  <div id="toast" class="toast screen-only" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
