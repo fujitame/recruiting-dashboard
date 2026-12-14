@@ -172,13 +172,13 @@
   }
 
   function formatElapsedShort(deltaMs) {
-    if (!Number.isFinite(deltaMs) || deltaMs < 0) return '0m';
+    if (!Number.isFinite(deltaMs) || deltaMs < 0) return '0分';
     const totalMinutes = Math.max(1, Math.round(deltaMs / 60000));
-    if (totalMinutes < 60) return `${totalMinutes}m`;
+    if (totalMinutes < 60) return `${totalMinutes}分`;
     const totalHours = Math.round(totalMinutes / 60);
-    if (totalHours < 48) return `${totalHours}h`;
+    if (totalHours < 48) return `${totalHours}時間`;
     const days = Math.round(totalHours / 24);
-    return `${days}d`;
+    return `${days}日`;
   }
 
   function getLocalTimeInfo(ms, timeZone) {
@@ -305,6 +305,58 @@
     return combined.slice(0, 139) + '…';
   }
 
+  function buildJapaneseReplySummary(englishBody, savedSummaryJa, interestReason) {
+    const saved = String(savedSummaryJa || '').replace(/\s+/g, ' ').trim();
+    if (saved) {
+      return saved.length <= 120 ? saved : saved.slice(0, 119) + '…';
+    }
+    const text = String(englishBody || '').replace(/\s+/g, ' ').trim();
+    if (!text || text === '返信あり（要旨未記録）') {
+      const reason = String(interestReason || '').replace(/\s+/g, ' ').trim();
+      if (reason && /[ぁ-んァ-ヶ一-龠]/.test(reason)) {
+        return reason.length <= 120 ? reason : reason.slice(0, 119) + '…';
+      }
+      return '返信あり（要旨未記録）';
+    }
+    if (/[ぁ-んァ-ヶ一-龠]/.test(text)) {
+      return text.length <= 120 ? text : text.slice(0, 119) + '…';
+    }
+
+    const rules = [
+      { re: /\b(not recruiting|no roster spots?|roster is full|filled our|closed our|unable to|unfortunately)\b/i, ja: '現時点では募集枠なし・見送り' },
+      { re: /\b(watch(?:ed)?|view(?:ed)?|saw)\b[^.!?]{0,40}\b(video|highlight|film|clips?)\b/i, ja: '映像を確認' },
+      { re: /\b(interested|good fit|great fit|strong fit|evaluat(?:e|ing)|learn more)\b/i, ja: '評価・関心あり' },
+      { re: /\b(fall\s*2027|2027|roster|spot|spots|position|need)\b/i, ja: '2027年秋の枠・ロスターに言及' },
+      { re: /\b(spring\s*(?:match\s*)?schedule|match\s*schedule|game\s*schedule|schedule)\b/i, ja: '試合日程の共有依頼' },
+      { re: /\b(transcript|gpa|credits?|academic|eligib(?:le|ility))\b/i, ja: '成績証明・単位情報の依頼' },
+      { re: /\b(full[\s-]*match|game\s*film|more\s*video|recent\s*film)\b/i, ja: 'フル試合映像の依頼' },
+      { re: /\b(id\s*camp|idcamp|camp)\b/i, ja: 'IDキャンプ案内・打診' },
+      { re: /\b(visit|campus)\b/i, ja: 'キャンパス訪問の案内' },
+      { re: /\b(call|zoom|phone|meet(?:ing)?|chat|talk|connect)\b/i, ja: '面談・通話の提案' },
+      { re: /\b(questionnaire|recruiting\s*form|fill\s*out)\b/i, ja: 'アンケート記入の依頼' },
+      { re: /\b(scholarship|budget|tuition|aid|cost|financial)\b/i, ja: '奨学金・費用面に言及' },
+      { re: /\b(transfer|portal)\b/i, ja: '編入・ポータルに言及' },
+      { re: /\b(forward(?:ed)?|pass(?:ed)?\s+(?:along|on)|assistant|recruiting\s*coordinator|staff)\b/i, ja: '担当スタッフへ共有' },
+      { re: /\b(keep\s+(?:me|us)\s+posted|follow\s*up|stay\s+in\s+touch)\b/i, ja: '継続連絡を希望' },
+    ];
+
+    const matched = [];
+    for (const r of rules) {
+      if (r.re.test(text) && !matched.includes(r.ja)) {
+        matched.push(r.ja);
+      }
+    }
+    if (matched.length) {
+      const joined = matched.join('・');
+      return joined.length <= 120 ? joined : joined.slice(0, 119) + '…';
+    }
+    const reason = String(interestReason || '').replace(/\s+/g, ' ').trim();
+    if (reason && /[ぁ-んァ-ヶ一-龠]/.test(reason)) {
+      return reason.length <= 120 ? reason : reason.slice(0, 119) + '…';
+    }
+    return '英語返信を受領（詳細は原文参照）';
+  }
+
   function buildReportModel({
     universities = [],
     favIds = [],
@@ -315,6 +367,7 @@
     signals = [],
     deliveries = [],
     profileEvents = [],
+    replyDrafts = [],
     filters = {},
     nowMs = Date.now(),
   }) {
@@ -332,6 +385,15 @@
     for (const p of pipeline || []) {
       if (p?.university_id != null) {
         pipelineByUni.set(Number(p.university_id), p);
+      }
+    }
+
+    const replyAnalysisJaByContact = new Map();
+    for (const rd of replyDrafts || []) {
+      const cid = String(rd?.contact_id || '');
+      const sumJa = String(rd?.draft?.analysis?.summary_ja || '').replace(/\s+/g, ' ').trim();
+      if (cid && sumJa && !replyAnalysisJaByContact.has(cid)) {
+        replyAnalysisJaByContact.set(cid, sumJa);
       }
     }
 
@@ -675,13 +737,21 @@
       const replyMs = Date.parse(h.gmail_message_at || h.event_at);
       if (!Number.isFinite(replyMs) || replyMs < startMs || replyMs > endMs) continue;
       if (!repliesByUni.has(uniId)) repliesByUni.set(uniId, []);
+      const summaryEn = summarizeReplyNote(h.note, contact.coach_response, contact.interest_reason);
+      const summaryJa = buildJapaneseReplySummary(
+        summaryEn,
+        replyAnalysisJaByContact.get(String(contact.id)),
+        contact.interest_reason
+      );
       repliesByUni.get(uniId).push({
         uniId,
         replyMs,
         contact,
         coachName: contact.coach_name || '担当コーチ',
         coachRole: formatRoleLabel(contact.coach_role),
-        summary: summarizeReplyNote(h.note, contact.coach_response, contact.interest_reason),
+        summary: summaryJa,
+        summaryJa,
+        summaryEn,
         crmStatus: contactStatusLabel(contact.contact_status),
       });
     }
@@ -694,13 +764,21 @@
         const refMs = Date.parse(c.last_contact_at || c.updated_at);
         if (!Number.isFinite(refMs) || refMs < startMs || refMs > endMs) continue;
         if (!repliesByUni.has(uniId)) repliesByUni.set(uniId, []);
+        const summaryEn = summarizeReplyNote(c.coach_response, '', c.interest_reason);
+        const summaryJa = buildJapaneseReplySummary(
+          summaryEn,
+          replyAnalysisJaByContact.get(String(c.id)),
+          c.interest_reason
+        );
         repliesByUni.get(uniId).push({
           uniId,
           replyMs: refMs,
           contact: c,
           coachName: c.coach_name || '担当コーチ',
           coachRole: formatRoleLabel(c.coach_role),
-          summary: summarizeReplyNote(c.coach_response, '', c.interest_reason),
+          summary: summaryJa,
+          summaryJa,
+          summaryEn,
           crmStatus: contactStatusLabel(c.contact_status),
         });
       }
@@ -826,7 +904,9 @@
           replyDateShort: formatJstDateOnly(latestReply.replyMs),
           coachName: `${latestReply.coachName}（${latestReply.coachRole}）`,
           coachDisplayForLine: `${latestReply.coachName} (${latestReply.coachRole})`,
-          summary: latestReply.summary,
+          summary: latestReply.summaryJa,
+          summaryJa: latestReply.summaryJa,
+          summaryEn: latestReply.summaryEn,
           crmStatus: stageLabel ? `${latestReply.crmStatus} / ${stageLabel}` : latestReply.crmStatus,
           replyCount: uniReplies.length,
         });
@@ -862,7 +942,7 @@
 
         const badgeReasons = [];
         if (hasResume) badgeReasons.push('Resume DL');
-        if (hasVideo30s) badgeReasons.push('動画30s+');
+        if (hasVideo30s) badgeReasons.push('動画30秒以上');
         if (hasRevisit) badgeReasons.push('時間差再訪');
 
         strongList.push({
@@ -996,7 +1076,10 @@
         lines.push(
           `・${item.uni.name} (${item.uni.division})｜返信日：${item.replyDateShort}｜担当：${item.coachDisplayForLine}`
         );
-        lines.push(`  要旨：${item.summary}（現在：${item.crmStatus}）`);
+        lines.push(`  要旨：${item.summaryJa}（現在：${item.crmStatus}）`);
+        if (item.summaryEn && item.summaryEn !== item.summaryJa) {
+          lines.push(`  原文：${item.summaryEn}`);
+        }
       }
     }
     lines.push(
@@ -1120,6 +1203,7 @@
       signals,
       deliveries,
       profileEvents,
+      replyDrafts,
     ] = await Promise.all([
       client
         .from('recruiting_universities')
@@ -1201,6 +1285,13 @@
         console.warn('profile_page_events read skipped:', err);
         return [];
       }),
+      client
+        .from('recruiting_reply_drafts')
+        .select('contact_id,draft,updated_at')
+        .eq('owner_user_id', userId)
+        .order('updated_at', { ascending: false })
+        .then((res) => (res.error ? [] : res.data || []))
+        .catch(() => []),
     ]);
 
     if (universitiesRes.error) throw universitiesRes.error;
@@ -1220,6 +1311,7 @@
       signals,
       deliveries,
       profileEvents: profileEvents || [],
+      replyDrafts: replyDrafts || [],
     };
   }
 
@@ -1532,7 +1624,10 @@
                           </td>
                           <td style="white-space:nowrap"><strong>${escapeHtml(item.replyDateText)}</strong></td>
                           <td>${escapeHtml(item.coachName)}</td>
-                          <td>${escapeHtml(item.summary)}</td>
+                          <td>
+                            <div><strong>${escapeHtml(item.summaryJa)}</strong></div>
+                            ${item.summaryEn && item.summaryEn !== item.summaryJa ? `<div class="school-cell-meta">原文: ${escapeHtml(item.summaryEn)}</div>` : ''}
+                          </td>
                           <td><span class="rank-badge rank-replied">${escapeHtml(item.crmStatus)}</span></td>
                         </tr>`
                         )

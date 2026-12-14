@@ -219,32 +219,64 @@ assert.strictEqual(model.kpis.totalNormal, 1); // Biola
 assert.strictEqual(model.kpis.totalNoReaction, 2); // Tampa (bot-only) + Barry (delivery without tracking)
 assert.strictEqual(model.kpis.excludedBotEventsTotal, 2); // t3 25s open + t4 45s open
 
-// Verify UC Irvine revisit & late-night detection + explicit destinations
+// Verify UC Irvine revisit & late-night detection + explicit destinations + Japanese time units
 const uci = model.strongList.find((x) => x.uni.id === 2);
 assert.ok(uci, 'UC Irvine should be in strongList');
 assert.strictEqual(
   uci.revisitSummary,
-  '再訪3回（Profile・YouTube）: 送信後35m(Profile), 12h(Profile), 24h(YouTube)',
+  '再訪3回（Profile・YouTube）: 送信後35分(Profile), 12時間(Profile), 24時間(YouTube)',
   `Unexpected revisitSummary: ${uci.revisitSummary}`
 );
+assert.ok(!/\b\d+[dhm]\b/.test(uci.revisitSummary), 'Must use Japanese time units instead of d/h/m');
 assert.ok(uci.signalParts.includes('Profileリンク(2回)'), 'Must explicitly show Profileリンク');
 assert.ok(uci.signalParts.includes('YouTubeリンク(1回)'), 'Must explicitly show YouTubeリンク');
 assert.ok(!uci.signalParts.some((p) => p.includes('リンク反応(')), 'Must not show generic リンク反応');
 assert.strictEqual(uci.hasLateNightAccess, true, '04:00 PST access should flag late-night');
 
-// Verify Westcliff strong signals
+// Verify Westcliff strong signals + Japanese badge
 const westcliff = model.strongList.find((x) => x.uni.id === 5);
 assert.ok(westcliff, 'Westcliff should be in strongList');
 assert.ok(westcliff.lineSummary.includes('動画30秒以上再生') && westcliff.lineSummary.includes('Resume DL'));
+assert.ok(westcliff.badgeLabel.includes('動画30秒以上') && !westcliff.badgeLabel.includes('30s+'));
 
-// Verify Replied list: substantive reply body extracted (no subject/From/Hi/quote/sign-off)
+// Verify Replied list: substantive English reply body AND Japanese summary extracted
 assert.strictEqual(model.repliedList[0].uni.id, 1);
 assert.ok(model.repliedList[0].crmStatus.includes('IDキャンプ候補'));
-const replySummary = model.repliedList[0].summary;
-assert.ok(!/^(Gmail返信|件名|From:|Hi Akihiro|Re:)/i.test(replySummary), `Must not start with header/greeting: ${replySummary}`);
-assert.ok(replySummary.includes('Fall 2027 roster'), `Must extract key reply body: ${replySummary}`);
-assert.ok(replySummary.includes('spring match schedule'), `Must include follow-up request: ${replySummary}`);
-assert.ok(!replySummary.includes('On Mon, Dec 14'), 'Must strip quoted thread');
+const replySummaryEn = model.repliedList[0].summaryEn;
+const replySummaryJa = model.repliedList[0].summaryJa;
+assert.ok(!/^(Gmail返信|件名|From:|Hi Akihiro|Re:)/i.test(replySummaryEn), `Must not start with header/greeting: ${replySummaryEn}`);
+assert.ok(replySummaryEn.includes('Fall 2027 roster'), `Must extract key reply body: ${replySummaryEn}`);
+assert.ok(replySummaryEn.includes('spring match schedule'), `Must include follow-up request: ${replySummaryEn}`);
+assert.ok(!replySummaryEn.includes('On Mon, Dec 14'), 'Must strip quoted thread');
+assert.ok(/[ぁ-んァ-ヶ一-龠]/.test(replySummaryJa), `Must generate Japanese summary: ${replySummaryJa}`);
+assert.ok(replySummaryJa.includes('映像を確認') && replySummaryJa.includes('試合日程の共有依頼'), `Unexpected Japanese summary: ${replySummaryJa}`);
+
+// Verify saved AI analysis summary_ja takes precedence when available
+const modelWithSavedJa = engine.buildReportModel({
+  universities,
+  favIds: [2, 4],
+  contacts,
+  history,
+  pipeline: [],
+  tracking,
+  signals,
+  deliveries,
+  profileEvents: [],
+  replyDrafts: [
+    {
+      contact_id: 'c1',
+      updated_at: '2026-12-16T03:00:00Z',
+      draft: { analysis: { summary_ja: '2027年秋の補強候補として評価意向あり。春の日程と成績証明の提出を依頼。' } },
+    },
+  ],
+  filters: baseFilters,
+  nowMs,
+});
+assert.strictEqual(
+  modelWithSavedJa.repliedList[0].summaryJa,
+  '2027年秋の補強候補として評価意向あり。春の日程と成績証明の提出を依頼。'
+);
+assert.ok(modelWithSavedJa.repliedList[0].summaryEn.includes('Fall 2027 roster'));
 
 // Verify No-reaction list & elapsed days
 const barry = model.noReactionList.find((x) => x.uni.id === 6);
@@ -257,13 +289,14 @@ assert.ok(tampa.crmNote.includes('1分以内自動アクセス1件除外'));
 const strongLine = engine.formatStrongReactionLineText(model);
 assert.ok(strongLine.includes('【12/14〜12/21 メール反応速報（強い反応・未返信）】'));
 assert.ok(strongLine.includes('UC Irvine (NCAA D1 / Big West)'));
-assert.ok(strongLine.includes('再訪3回（Profile・YouTube）: 送信後35m(Profile), 12h(Profile), 24h(YouTube)'));
+assert.ok(strongLine.includes('再訪3回（Profile・YouTube）: 送信後35分(Profile), 12時間(Profile), 24時間(YouTube)'));
 assert.ok(strongLine.includes('Westcliff (NAIA / Cal Pac)'));
 
 const repliedLine = engine.formatRepliedLineText(model);
 assert.ok(repliedLine.includes('【12/14〜12/21 大学返信のご報告（1校）】'));
 assert.ok(repliedLine.includes('UCLA (NCAA D1)｜返信日：12/16｜担当：Coach A (HC)'));
-assert.ok(repliedLine.includes(`要旨：${replySummary}`), 'LINE reply text must use substantive extracted body');
+assert.ok(repliedLine.includes(`要旨：${replySummaryJa}`), 'LINE reply text must include Japanese summary');
+assert.ok(repliedLine.includes(`原文：${replySummaryEn}`), 'LINE reply text must include English original excerpt');
 
 // Verify bot exclusion OFF shows bot logs in activityLog WITHOUT changing school classification
 const modelWithBots = engine.buildReportModel({
