@@ -767,34 +767,6 @@
       });
     }
 
-    // Fallback: if contact has contact_status === 'responded' and last_contact_at is in period, without a reply_received row
-    for (const [uniId, list] of contactsByUni.entries()) {
-      if (repliesByUni.has(uniId)) continue;
-      for (const c of list) {
-        if (c.contact_status !== 'responded') continue;
-        const refMs = Date.parse(c.last_contact_at || c.updated_at);
-        if (!Number.isFinite(refMs) || refMs < startMs || refMs > endMs) continue;
-        if (!repliesByUni.has(uniId)) repliesByUni.set(uniId, []);
-        const summaryEn = summarizeReplyNote(c.coach_response, '', c.interest_reason);
-        const summaryJa = buildJapaneseReplySummary(
-          summaryEn,
-          replyAnalysisJaByContact.get(String(c.id)),
-          c.interest_reason
-        );
-        repliesByUni.get(uniId).push({
-          uniId,
-          replyMs: refMs,
-          contact: c,
-          coachName: c.coach_name || '担当コーチ',
-          coachRole: formatRoleLabel(c.coach_role),
-          summary: summaryJa,
-          summaryJa,
-          summaryEn,
-          crmStatus: contactStatusLabel(c.contact_status),
-        });
-      }
-    }
-
     // Classify every filtered university
     const sentSchools = [];
     const repliedList = [];

@@ -342,4 +342,44 @@ assert.strictEqual(favModel.kpis.totalSent, 1);
 assert.strictEqual(favModel.strongList.length, 1);
 assert.strictEqual(favModel.strongList[0].uni.name, 'UC Irvine');
 
+// Verify previously-replied contact whose last_contact_at/updated_at was updated in-period (e.g. outbound CRM send)
+// is NOT falsely listed under "期間内に返信があった学校"
+const outboundUpdatedModel = engine.buildReportModel({
+  universities: [
+    { id: 10, name: 'Older Replied School', region_code: 'ca', division: 'NCAA D1', conference: 'Pac', is_active: true, is_test: false },
+  ],
+  favIds: [],
+  contacts: [
+    {
+      id: 'c10',
+      university_id: 10,
+      coach_role: 'head_coach',
+      coach_name: 'Coach Z',
+      coach_email: 'z@example.edu',
+      contact_status: 'responded',
+      last_contact_at: '2026-12-14T10:00:00Z', // outbound reply/update on Dec 14
+      updated_at: '2026-12-14T10:00:00Z',
+      coach_response: 'We replied on Dec 5.',
+    },
+  ],
+  history: [
+    {
+      id: 'h10',
+      contact_id: 'c10',
+      event_type: 'reply_received',
+      event_at: '2026-12-05T02:00:00Z',
+      gmail_message_at: '2026-12-05T02:00:00Z',
+      note: 'Gmail返信: Re: Intro\nFrom: Coach Z\nEarlier reply.',
+    },
+  ],
+  pipeline: [],
+  tracking: [],
+  signals: [],
+  deliveries: [],
+  profileEvents: [],
+  filters: baseFilters, // 2026-12-14 ~ 2026-12-21
+  nowMs,
+});
+assert.strictEqual(outboundUpdatedModel.repliedList.length, 0, 'Must not use last_contact_at/updated_at as reply date');
+
 console.log('PASS: reaction-report engine, safety, bot-exclusion, 30m revisit, 4-rank classification, LINE formatters, and filters');
