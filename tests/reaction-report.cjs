@@ -204,6 +204,10 @@ const model = engine.buildReportModel({
   signals,
   deliveries,
   profileEvents: [],
+  schoolReports: [
+    { university_id: 1, slug: 'ucla' },
+    { university_id: 2, slug: 'uci' },
+  ],
   filters: baseFilters,
   nowMs,
 });
@@ -232,10 +236,14 @@ assert.ok(uci.signalParts.includes('Profileリンク(2回)'), 'Must explicitly s
 assert.ok(uci.signalParts.includes('YouTubeリンク(1回)'), 'Must explicitly show YouTubeリンク');
 assert.ok(!uci.signalParts.some((p) => p.includes('リンク反応(')), 'Must not show generic リンク反応');
 assert.strictEqual(uci.hasLateNightAccess, true, '04:00 PST access should flag late-night');
+assert.strictEqual(uci.uni.reportSlug, 'uci');
+assert.strictEqual(model.repliedList[0].uni.reportSlug, 'ucla');
+assert.strictEqual(model.activityLog.find((e) => e.uniId === 2).reportSlug, 'uci');
 
 // Verify Westcliff strong signals + Japanese badge
 const westcliff = model.strongList.find((x) => x.uni.id === 5);
 assert.ok(westcliff, 'Westcliff should be in strongList');
+assert.strictEqual(westcliff.uni.reportSlug, '');
 assert.ok(westcliff.lineSummary.includes('動画30秒以上再生') && westcliff.lineSummary.includes('Resume DL'));
 assert.ok(westcliff.badgeLabel.includes('動画30秒以上') && !westcliff.badgeLabel.includes('30s+'));
 

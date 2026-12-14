@@ -625,6 +625,15 @@ html, body {
   color: var(--primary);
   font-size: 12.5px;
 }
+.school-report-link {
+  color: var(--primary);
+  text-decoration: none;
+  border-bottom: 1px dotted rgba(49, 130, 206, 0.6);
+}
+.school-report-link:hover {
+  color: var(--accent);
+  border-bottom-style: solid;
+}
 .fav-star {
   color: var(--fav);
   margin-right: 3px;
@@ -946,6 +955,12 @@ body.print-preview-mode .include-in-print .page-break-indicator {
   .report-table tr {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .school-report-link {
+    color: inherit !important;
+    text-decoration: none !important;
+    border-bottom: none !important;
   }
 
   /* Conditional separate pages for Section 5 and Section 4 */

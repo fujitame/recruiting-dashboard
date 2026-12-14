@@ -368,6 +368,7 @@
     deliveries = [],
     profileEvents = [],
     replyDrafts = [],
+    schoolReports = [],
     filters = {},
     nowMs = Date.now(),
   }) {
@@ -397,6 +398,15 @@
       }
     }
 
+    const reportSlugByUni = new Map();
+    for (const sr of schoolReports || []) {
+      const uid = Number(sr?.university_id);
+      const slug = String(sr?.slug || '').trim();
+      if (uid && slug && !reportSlugByUni.has(uid)) {
+        reportSlugByUni.set(uid, slug);
+      }
+    }
+
     // Build university lookup (exclude inactive / test schools)
     const uniMap = new Map();
     for (const u of universities || []) {
@@ -411,6 +421,7 @@
         division: u.division || u.div || '—',
         conference: u.conference || u.conf || '—',
         fav: favSet.has(id),
+        reportSlug: reportSlugByUni.get(id) || '',
         timezone: REGION_FALLBACK_TIMEZONE[region] || 'America/New_York',
       });
     }
@@ -811,6 +822,7 @@
         activityLog.push({
           ...ev,
           universityName: uni.name,
+          reportSlug: uni.reportSlug,
           division: uni.division,
           regionLabel: uni.regionLabel,
           fav: uni.fav,
@@ -1204,6 +1216,7 @@
       deliveries,
       profileEvents,
       replyDrafts,
+      schoolReports,
     ] = await Promise.all([
       client
         .from('recruiting_universities')
@@ -1292,6 +1305,12 @@
         .order('updated_at', { ascending: false })
         .then((res) => (res.error ? [] : res.data || []))
         .catch(() => []),
+      client
+        .from('recruiting_school_reports')
+        .select('university_id,slug')
+        .eq('owner_user_id', userId)
+        .then((res) => (res.error ? [] : res.data || []))
+        .catch(() => []),
     ]);
 
     if (universitiesRes.error) throw universitiesRes.error;
@@ -1312,7 +1331,13 @@
       deliveries,
       profileEvents: profileEvents || [],
       replyDrafts: replyDrafts || [],
+      schoolReports: schoolReports || [],
     };
+  }
+
+  function renderSchoolName(name, reportSlug) {
+    if (!reportSlug) return escapeHtml(name);
+    return `<a class="school-report-link" href="school-report.html?school=${encodeURIComponent(reportSlug)}" target="_blank" rel="noopener noreferrer" title="個別評価シートを開く">${escapeHtml(name)}</a>`;
   }
 
   function divBadgeClass(division) {
@@ -1545,7 +1570,7 @@
                           (item) => `
                         <tr>
                           <td>
-                            <div class="school-cell-title">${item.uni.fav ? '<span class="fav-star">★</span>' : ''}${escapeHtml(item.uni.name)}</div>
+                            <div class="school-cell-title">${item.uni.fav ? '<span class="fav-star">★</span>' : ''}${renderSchoolName(item.uni.name, item.uni.reportSlug)}</div>
                             <div class="school-cell-meta">
                               <span class="badge ${divBadgeClass(item.uni.division)}">${escapeHtml(item.uni.division)}</span>
                               ${escapeHtml(item.uni.conference)} · ${escapeHtml(item.uni.regionLabel)}
@@ -1616,7 +1641,7 @@
                           (item) => `
                         <tr>
                           <td>
-                            <div class="school-cell-title">${item.uni.fav ? '<span class="fav-star">★</span>' : ''}${escapeHtml(item.uni.name)}</div>
+                            <div class="school-cell-title">${item.uni.fav ? '<span class="fav-star">★</span>' : ''}${renderSchoolName(item.uni.name, item.uni.reportSlug)}</div>
                             <div class="school-cell-meta">
                               <span class="badge ${divBadgeClass(item.uni.division)}">${escapeHtml(item.uni.division)}</span>
                               ${escapeHtml(item.uni.regionLabel)}
@@ -1679,7 +1704,7 @@
                             (item) => `
                           <tr>
                             <td>
-                              <div class="school-cell-title">${item.uni.fav ? '<span class="fav-star">★</span>' : ''}${escapeHtml(item.uni.name)}</div>
+                              <div class="school-cell-title">${item.uni.fav ? '<span class="fav-star">★</span>' : ''}${renderSchoolName(item.uni.name, item.uni.reportSlug)}</div>
                               <div class="school-cell-meta">
                                 <span class="badge ${divBadgeClass(item.uni.division)}">${escapeHtml(item.uni.division)}</span>
                                 ${escapeHtml(item.uni.regionLabel)}
@@ -1745,7 +1770,7 @@
                           <tr class="${ev.isBot ? 'bot-row' : ''}">
                             <td style="white-space:nowrap">${escapeHtml(formatJstShort(ev.tsMs))}</td>
                             <td>
-                              <span class="school-cell-title">${ev.fav ? '<span class="fav-star">★</span>' : ''}${escapeHtml(ev.universityName)}</span>
+                              <span class="school-cell-title">${ev.fav ? '<span class="fav-star">★</span>' : ''}${renderSchoolName(ev.universityName, ev.reportSlug)}</span>
                               <span class="badge ${divBadgeClass(ev.division)}">${escapeHtml(ev.division)}</span>
                             </td>
                             <td>
