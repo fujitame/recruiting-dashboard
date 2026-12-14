@@ -214,15 +214,95 @@
     return CONTACT_STATUS_LABELS[status] || status || '未設定';
   }
 
-  function summarizeReplyNote(rawNote, fallbackResponse) {
-    const src = String(rawNote || fallbackResponse || '').replace(/\s+/g, ' ').trim();
-    if (!src) return '返信あり（要旨未記録）';
-    const cleaned = src
-      .replace(/^件名:\s*[^/]+\s*\/\s*/i, '')
-      .replace(/^Gmail\s*返信を検出:\s*/i, '')
-      .trim();
-    if (cleaned.length <= 78) return cleaned;
-    return cleaned.slice(0, 77) + '…';
+  function extractReplyBody(rawText) {
+    const raw = String(rawText || '').replace(/\r\n?/g, '\n').trim();
+    if (!raw) return '';
+    // Handle single-line legacy prefix "件名: ... / ..."
+    const withoutSlashSubject = raw.replace(/^件名:\s*[^/\n]+\s*\/\s*/i, '');
+    const lines = withoutSlashSubject.split('\n');
+    const bodyLines = [];
+    let inHeader = true;
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i].trim();
+      if (inHeader) {
+        if (!line) continue;
+        if (/^(Gmail返信|件名|Subject|From|To|Cc|Date)\s*[:：]/i.test(line)) {
+          continue;
+        }
+        line = line.replace(/^(予約送信前にGmail返信を検出|Follow-up前にGmail返信を検出|Gmail\s*返信を検出)\s*[:：]\s*/i, '');
+        inHeader = false;
+      }
+      if (/^(On .+wrote:|-----+\s*Original Message|From:\s|Sent:\s|>{1,}|_{5,})/i.test(line)) {
+        break;
+      }
+      if (!line) {
+        if (bodyLines.length) bodyLines.push('');
+        continue;
+      }
+      if (bodyLines.length > 0 && /^(Best(\s+regards)?|Regards|Sincerely|Thanks|Thank you|Cheers|Warm regards|Respectfully|Go\s+[A-Z]|Sent from my|Head Coach|Assistant Coach|Men'?s Soccer|Cell|Phone|Tel|Office|Email)\b[,:\s-]*$/i.test(line)) {
+        break;
+      }
+      if (bodyLines.length > 0 && /^(Best(\s+regards)?|Regards|Sincerely|Warm regards|Cheers),?\s*$/i.test(line)) {
+        break;
+      }
+      if (bodyLines.length > 0 && /^(Sent from my|Head Coach|Assistant Coach|Director of Soccer|Recruiting Coordinator)\b/i.test(line) && line.length < 60) {
+        break;
+      }
+      bodyLines.push(line);
+    }
+    const joined = bodyLines.join(' ').replace(/\s+/g, ' ').trim();
+    if (!joined || joined === '(本文を取得できませんでした)') return '';
+    return joined;
+  }
+
+  function summarizeReplyNote(rawNote, fallbackResponse, interestReason) {
+    const body = extractReplyBody(rawNote) || extractReplyBody(fallbackResponse);
+    if (!body) {
+      const reason = String(interestReason || '').replace(/\s+/g, ' ').trim();
+      if (reason) return reason.length <= 140 ? reason : reason.slice(0, 139) + '…';
+      return '返信あり（要旨未記録）';
+    }
+
+    // Split into sentences and remove pure greetings / pleasantries if substantive content exists
+    const rawSentences = body
+      .split(/(?<=[.!?。！？])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    // Strip leading "Hi Name," from the first sentence if attached without a sentence terminator
+    const normalizedSentences = rawSentences.map((s, idx) =>
+      idx === 0 ? s.replace(/^(Hi|Hello|Dear|Hey)\s+[^,.!?]{1,40}[,!]\s*/i, '').trim() : s
+    ).filter(Boolean);
+
+    const isGreetingOrPleasantry = (s) =>
+      /^(hi|hello|dear|hey)\b[^.!?]{0,40}[,!.]?$/i.test(s) ||
+      /^(i\s+)?hope\s+(this|you|all)[^.!?]{0,80}[.!]?$/i.test(s) ||
+      /^(thanks|thank you)(\s+so\s+much|\s+very\s+much)?\s+(for\s+(reaching out|your email|writing|contacting|sharing|the update|getting back))[^.!?]{0,80}[.!]?$/i.test(s);
+
+    const substantive = normalizedSentences.filter((s) => !isGreetingOrPleasantry(s));
+    const candidates = substantive.length ? substantive : normalizedSentences;
+
+    const keyPattern = /\b(roster|spot|spots|scholarship|budget|offer|camp|id camp|visit|call|zoom|phone|meet|video|film|highlight|schedule|spring|fall 2027|transfer|portal|questionnaire|recruit|recruiting|interested|evaluate|evaluating|watch|watched|transcript|gpa|credits|not recruiting|full|filled|closed|unable|unfortunately|forward|assistant|staff|next step|please send|let me know|available|looking for|need)\b/i;
+
+    let selected = [];
+    if (candidates.length <= 2) {
+      selected = candidates;
+    } else {
+      const scored = candidates.map((s, idx) => {
+        const matches = s.match(new RegExp(keyPattern.source, 'gi')) || [];
+        return { s, idx, score: matches.length * 10 + (s.length >= 25 ? 2 : 0) };
+      });
+      const topIndices = scored
+        .sort((a, b) => b.score - a.score || a.idx - b.idx)
+        .slice(0, 2)
+        .map((x) => x.idx)
+        .sort((a, b) => a - b);
+      selected = topIndices.map((idx) => candidates[idx]);
+    }
+
+    const combined = selected.join(' ').replace(/\s+/g, ' ').trim();
+    if (combined.length <= 140) return combined;
+    return combined.slice(0, 139) + '…';
   }
 
   function buildReportModel({
@@ -415,6 +495,7 @@
           sentMs: t._sentMs,
           kind: meta.kind,
           category: meta.category, // 'open' | 'link' | 'profile' | 'video' | 'resume'
+          targetName: meta.targetName || meta.label,
           isRevisitEligible: meta.isRevisitEligible,
           label: meta.label,
           detail: meta.detail,
@@ -433,6 +514,7 @@
       addTimestampCandidates(t, t.first_open_at, t.last_open_at, {
         kind: 'open_pixel',
         category: 'open',
+        targetName: '開封ピクセル',
         isRevisitEligible: false,
         automatedFlag: false,
         label: '開封ピクセル（画像取得）',
@@ -441,6 +523,7 @@
       addTimestampCandidates(t, t.first_profile_at, t.last_profile_at, {
         kind: 'profile_link',
         category: 'link',
+        targetName: 'Profile',
         isRevisitEligible: true,
         automatedFlag: false,
         label: 'Profileリンク反応',
@@ -449,6 +532,7 @@
       addTimestampCandidates(t, t.first_youtube_at, t.last_youtube_at, {
         kind: 'youtube_link',
         category: 'link',
+        targetName: 'YouTube',
         isRevisitEligible: true,
         automatedFlag: false,
         label: 'YouTubeリンク反応',
@@ -457,6 +541,7 @@
       addTimestampCandidates(t, t.first_automated_profile_at, t.last_automated_profile_at, {
         kind: 'automated_profile',
         category: 'link',
+        targetName: 'Profile',
         isRevisitEligible: true,
         automatedFlag: true,
         label: 'Profile自動アクセス',
@@ -465,6 +550,7 @@
       addTimestampCandidates(t, t.first_automated_youtube_at, t.last_automated_youtube_at, {
         kind: 'automated_youtube',
         category: 'link',
+        targetName: 'YouTube',
         isRevisitEligible: true,
         automatedFlag: true,
         label: 'YouTube自動アクセス',
@@ -477,34 +563,41 @@
       const t = trackingById.get(String(s.tracking_id));
       if (!t) continue;
       const slotName = s.video_slot === 'secondary' ? '夏季映像' : s.video_slot === 'primary' ? 'メイン映像' : '';
+      const videoTarget = slotName ? `動画(${slotName})` : '動画';
       const eventMetaMap = {
         resume_click: {
           category: 'resume',
+          targetName: 'Resume PDF',
           label: 'Resume PDFダウンロード',
           detail: 'Profile上でResume PDFをクリック',
         },
         video_30s: {
           category: 'video',
+          targetName: videoTarget,
           label: '動画累計30秒以上再生',
           detail: `${slotName ? slotName + '：' : ''}表示中に累計30秒以上再生`,
         },
         video_start: {
           category: 'video',
+          targetName: videoTarget,
           label: '動画再生開始',
           detail: `${slotName ? slotName + '：' : ''}再生開始`,
         },
         profile_active_15s: {
           category: 'profile',
+          targetName: 'Profile',
           label: 'Profile 15秒以上滞在',
           detail: '操作後、Profileを15秒以上表示',
         },
         profile_interaction: {
           category: 'profile',
+          targetName: 'Profile',
           label: 'Profile操作あり',
           detail: 'Profileページ上で操作を検知',
         },
         profile_youtube_click: {
           category: 'link',
+          targetName: 'YouTube(Profile内)',
           label: 'Profile内YouTube遷移',
           detail: `${slotName ? slotName + '：' : ''}ProfileからYouTubeを開く操作`,
         },
@@ -514,6 +607,7 @@
       addTimestampCandidates(t, s.first_at, s.last_at, {
         kind: s.event,
         category: meta.category,
+        targetName: meta.targetName,
         isRevisitEligible: true,
         automatedFlag: false,
         label: meta.label,
@@ -541,13 +635,13 @@
       const isPageViewBot = pe.event_type === 'page_view' && !pe.is_likely_human && (pe.dwell_ms == null || pe.dwell_ms < 3000);
       const isBot = Boolean(within1Min || (isPageViewBot && !pe.is_likely_human));
       const peMap = {
-        resume_click: { category: 'resume', label: 'Resume PDFダウンロード', revisit: true },
-        youtube_click: { category: 'link', label: 'Profile内YouTube遷移', revisit: true },
-        contact_click: { category: 'profile', label: '連絡先クリック', revisit: true },
-        engaged_3s: { category: 'profile', label: 'Profile 3秒以上滞在', revisit: true },
-        scroll_50: { category: 'profile', label: 'Profile 50%スクロール', revisit: true },
-        page_view: { category: 'profile', label: 'Profileページ閲覧', revisit: !isPageViewBot },
-        page_leave: { category: 'profile', label: 'Profile滞在終了', revisit: (pe.dwell_ms || 0) >= 3000 },
+        resume_click: { category: 'resume', targetName: 'Resume PDF', label: 'Resume PDFダウンロード', revisit: true },
+        youtube_click: { category: 'link', targetName: 'YouTube(Profile内)', label: 'Profile内YouTube遷移', revisit: true },
+        contact_click: { category: 'profile', targetName: '連絡先', label: '連絡先クリック', revisit: true },
+        engaged_3s: { category: 'profile', targetName: 'Profile', label: 'Profile 3秒以上滞在', revisit: true },
+        scroll_50: { category: 'profile', targetName: 'Profile', label: 'Profile 50%スクロール', revisit: true },
+        page_view: { category: 'profile', targetName: 'Profile', label: 'Profileページ閲覧', revisit: !isPageViewBot },
+        page_leave: { category: 'profile', targetName: 'Profile', label: 'Profile滞在終了', revisit: (pe.dwell_ms || 0) >= 3000 },
       };
       const mapped = peMap[pe.event_type];
       if (!mapped) continue;
@@ -557,6 +651,7 @@
         sentMs: refSentMs,
         kind: `ppe_${pe.event_type}`,
         category: mapped.category,
+        targetName: mapped.targetName,
         isRevisitEligible: mapped.revisit,
         label: mapped.label,
         detail: pe.target_label ? `${pe.target_label}${pe.dwell_ms ? `（${Math.round(pe.dwell_ms / 1000)}秒）` : ''}` : (pe.dwell_ms ? `滞在 ${Math.round(pe.dwell_ms / 1000)}秒` : 'Profileイベント'),
@@ -586,7 +681,7 @@
         contact,
         coachName: contact.coach_name || '担当コーチ',
         coachRole: formatRoleLabel(contact.coach_role),
-        summary: summarizeReplyNote(h.note, contact.coach_response),
+        summary: summarizeReplyNote(h.note, contact.coach_response, contact.interest_reason),
         crmStatus: contactStatusLabel(contact.contact_status),
       });
     }
@@ -605,7 +700,7 @@
           contact: c,
           coachName: c.coach_name || '担当コーチ',
           coachRole: formatRoleLabel(c.coach_role),
-          summary: summarizeReplyNote(c.coach_response, ''),
+          summary: summarizeReplyNote(c.coach_response, '', c.interest_reason),
           crmStatus: contactStatusLabel(c.contact_status),
         });
       }
@@ -661,23 +756,33 @@
         .filter((e) => e.isRevisitEligible)
         .sort((a, b) => a.tsMs - b.tsMs);
 
-      const visitTimestamps = [];
+      const visitClusters = [];
       for (const e of revisitEligible) {
-        if (!visitTimestamps.length || e.tsMs - visitTimestamps[visitTimestamps.length - 1] >= REVISIT_GAP_MS) {
-          visitTimestamps.push(e.tsMs);
+        const dest = e.targetName || e.label || '不明';
+        if (!visitClusters.length || e.tsMs - visitClusters[visitClusters.length - 1].tsMs >= REVISIT_GAP_MS) {
+          visitClusters.push({ tsMs: e.tsMs, targets: [dest] });
+        } else {
+          const cur = visitClusters[visitClusters.length - 1];
+          if (!cur.targets.includes(dest)) cur.targets.push(dest);
         }
       }
-      const hasRevisit = visitTimestamps.length >= 2;
+      const hasRevisit = visitClusters.length >= 2;
       const earliestRefSentMs = (uniSentInPeriod[0] || uniSentAll[0])?.sentMs;
-      const revisitElapsedLabels = hasRevisit
-        ? visitTimestamps.map((ts) => {
-            const priorSent = uniSentAll.filter((s) => s.sentMs <= ts + 5000);
-            const ref = priorSent.length ? priorSent[0].sentMs : earliestRefSentMs;
-            return Number.isFinite(ref) ? formatElapsedShort(ts - ref) : formatJstShort(ts);
-          })
-        : [];
+      const allRevisitTargets = [];
+      const revisitStepLabels = [];
+      if (hasRevisit) {
+        for (const cluster of visitClusters) {
+          for (const tgt of cluster.targets) {
+            if (!allRevisitTargets.includes(tgt)) allRevisitTargets.push(tgt);
+          }
+          const priorSent = uniSentAll.filter((s) => s.sentMs <= cluster.tsMs + 5000);
+          const ref = priorSent.length ? priorSent[0].sentMs : earliestRefSentMs;
+          const elapsed = Number.isFinite(ref) ? formatElapsedShort(cluster.tsMs - ref) : formatJstShort(cluster.tsMs);
+          revisitStepLabels.push(`${elapsed}(${cluster.targets.join('・')})`);
+        }
+      }
       const revisitSummary = hasRevisit
-        ? `再訪${visitTimestamps.length}回: 送信後${revisitElapsedLabels.join(', ')}`
+        ? `再訪${visitClusters.length}回（${allRevisitTargets.join('・')}）: 送信後${revisitStepLabels.join(', ')}`
         : '';
 
       const hasResume = validEvents.some((e) => e.category === 'resume');
@@ -685,6 +790,11 @@
       const hasVideoStart = validEvents.some((e) => e.kind === 'video_start');
       const profileEventCount = validEvents.filter((e) => e.category === 'profile').length;
       const linkEventCount = validEvents.filter((e) => e.category === 'link').length;
+      const profileLinkCount = validEvents.filter((e) => e.kind === 'profile_link').length;
+      const youtubeLinkCount = validEvents.filter((e) => e.kind === 'youtube_link').length;
+      const profileYoutubeLinkCount = validEvents.filter(
+        (e) => e.kind === 'profile_youtube_click' || e.kind === 'ppe_youtube_click'
+      ).length;
       const openEventCount = validEvents.filter((e) => e.category === 'open').length;
       const hasLateNightAccess = validEvents.some((e) => e.localTime?.isLateNight);
 
@@ -735,14 +845,19 @@
           lineSignalParts.push('Resume DL');
         }
         if (hasRevisit) {
-          signalParts.push(revisitSummary);
           lineSignalParts.push(revisitSummary);
         }
         if (profileEventCount > 0) {
-          signalParts.push(`Profile操作(${profileEventCount})`);
+          signalParts.push(`Profile操作(${profileEventCount}回)`);
         }
-        if (linkEventCount > 0) {
-          signalParts.push(`リンク反応(${linkEventCount})`);
+        if (profileLinkCount > 0) {
+          signalParts.push(`Profileリンク(${profileLinkCount}回)`);
+        }
+        if (youtubeLinkCount > 0) {
+          signalParts.push(`YouTubeリンク(${youtubeLinkCount}回)`);
+        }
+        if (profileYoutubeLinkCount > 0) {
+          signalParts.push(`Profile内YouTubeリンク(${profileYoutubeLinkCount}回)`);
         }
 
         const badgeReasons = [];
@@ -1019,7 +1134,7 @@
       fetchAllPaginated((from, to) =>
         client
           .from('recruiting_contacts')
-          .select('id,university_id,coach_role,coach_name,coach_email,contact_status,last_contact_at,coach_response,updated_at')
+          .select('id,university_id,coach_role,coach_name,coach_email,contact_status,last_contact_at,coach_response,interest_level,interest_reason,updated_at')
           .eq('owner_user_id', userId)
           .order('id')
           .range(from, to)

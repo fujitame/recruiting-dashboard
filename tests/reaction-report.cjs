@@ -50,7 +50,18 @@ const history = [
     event_type: 'reply_received',
     event_at: '2026-12-16T02:00:00Z',
     gmail_message_at: '2026-12-16T02:00:00Z',
-    note: '件名: Re: Fall 2027 / Thanks Akihiro, please send spring schedule.',
+    note: [
+      'Gmail返信: Re: Fall 2027 Transfer',
+      'From: Coach A <a@ucla.edu>',
+      'Hi Akihiro,',
+      'Thank you for reaching out.',
+      'We watched your highlight video and are interested in evaluating you for our Fall 2027 roster.',
+      'Please send your spring match schedule and transcript.',
+      'Best,',
+      'Coach A',
+      'On Mon, Dec 14, 2026 wrote:',
+      '> My name is Akihiro...',
+    ].join('\n'),
   },
 ];
 
@@ -208,10 +219,17 @@ assert.strictEqual(model.kpis.totalNormal, 1); // Biola
 assert.strictEqual(model.kpis.totalNoReaction, 2); // Tampa (bot-only) + Barry (delivery without tracking)
 assert.strictEqual(model.kpis.excludedBotEventsTotal, 2); // t3 25s open + t4 45s open
 
-// Verify UC Irvine revisit & late-night detection
+// Verify UC Irvine revisit & late-night detection + explicit destinations
 const uci = model.strongList.find((x) => x.uni.id === 2);
 assert.ok(uci, 'UC Irvine should be in strongList');
-assert.ok(uci.revisitSummary.includes('再訪3回: 送信後35m, 12h, 24h'), `Unexpected revisitSummary: ${uci.revisitSummary}`);
+assert.strictEqual(
+  uci.revisitSummary,
+  '再訪3回（Profile・YouTube）: 送信後35m(Profile), 12h(Profile), 24h(YouTube)',
+  `Unexpected revisitSummary: ${uci.revisitSummary}`
+);
+assert.ok(uci.signalParts.includes('Profileリンク(2回)'), 'Must explicitly show Profileリンク');
+assert.ok(uci.signalParts.includes('YouTubeリンク(1回)'), 'Must explicitly show YouTubeリンク');
+assert.ok(!uci.signalParts.some((p) => p.includes('リンク反応(')), 'Must not show generic リンク反応');
 assert.strictEqual(uci.hasLateNightAccess, true, '04:00 PST access should flag late-night');
 
 // Verify Westcliff strong signals
@@ -219,9 +237,14 @@ const westcliff = model.strongList.find((x) => x.uni.id === 5);
 assert.ok(westcliff, 'Westcliff should be in strongList');
 assert.ok(westcliff.lineSummary.includes('動画30秒以上再生') && westcliff.lineSummary.includes('Resume DL'));
 
-// Verify Replied list & pipeline stage
+// Verify Replied list: substantive reply body extracted (no subject/From/Hi/quote/sign-off)
 assert.strictEqual(model.repliedList[0].uni.id, 1);
 assert.ok(model.repliedList[0].crmStatus.includes('IDキャンプ候補'));
+const replySummary = model.repliedList[0].summary;
+assert.ok(!/^(Gmail返信|件名|From:|Hi Akihiro|Re:)/i.test(replySummary), `Must not start with header/greeting: ${replySummary}`);
+assert.ok(replySummary.includes('Fall 2027 roster'), `Must extract key reply body: ${replySummary}`);
+assert.ok(replySummary.includes('spring match schedule'), `Must include follow-up request: ${replySummary}`);
+assert.ok(!replySummary.includes('On Mon, Dec 14'), 'Must strip quoted thread');
 
 // Verify No-reaction list & elapsed days
 const barry = model.noReactionList.find((x) => x.uni.id === 6);
@@ -234,11 +257,13 @@ assert.ok(tampa.crmNote.includes('1分以内自動アクセス1件除外'));
 const strongLine = engine.formatStrongReactionLineText(model);
 assert.ok(strongLine.includes('【12/14〜12/21 メール反応速報（強い反応・未返信）】'));
 assert.ok(strongLine.includes('UC Irvine (NCAA D1 / Big West)'));
+assert.ok(strongLine.includes('再訪3回（Profile・YouTube）: 送信後35m(Profile), 12h(Profile), 24h(YouTube)'));
 assert.ok(strongLine.includes('Westcliff (NAIA / Cal Pac)'));
 
 const repliedLine = engine.formatRepliedLineText(model);
 assert.ok(repliedLine.includes('【12/14〜12/21 大学返信のご報告（1校）】'));
 assert.ok(repliedLine.includes('UCLA (NCAA D1)｜返信日：12/16｜担当：Coach A (HC)'));
+assert.ok(repliedLine.includes(`要旨：${replySummary}`), 'LINE reply text must use substantive extracted body');
 
 // Verify bot exclusion OFF shows bot logs in activityLog WITHOUT changing school classification
 const modelWithBots = engine.buildReportModel({
