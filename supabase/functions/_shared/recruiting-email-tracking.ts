@@ -26,7 +26,7 @@ export async function prepareEmailTracking(args: {contactId:string;ownerId:strin
  const base=Deno.env.get("SUPABASE_URL")!+"/functions/v1/recruiting-email-events";
  const clickUrl=base+"?event=profile&t="+token;
  // Keep the preview text as approved. Substitute only the known fixed Profile URL at transport time.
- let plain=args.body.replace(/https:\/\/fujitame\.github\.io\/profile\/?(?=$|[\s)])/g,()=>clickUrl);
+ let plain=args.body.replace(/https:\/\/fujitame\.github\.io\/profile\/?(?=$|[\s).,;>\]])/g,()=>clickUrl);
  
  const {data:contact,error:contactError}=await admin.from("recruiting_contacts").select("university_id,coach_email").eq("id",args.contactId).eq("owner_user_id",args.ownerId).single();
  if(contactError||!contact)throw new Error("Tracking contact unavailable.");

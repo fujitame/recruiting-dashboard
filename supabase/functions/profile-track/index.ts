@@ -147,6 +147,10 @@ Deno.serve(async (req: Request) => {
     const referrer = cleanSafeTargetUrl(body.referrer, 500);
     const utmSource = cleanOptionalText(body.utm_source, 120);
     const utmCampaign = cleanOptionalText(body.utm_campaign, 120);
+    const rawTimezone = cleanOptionalText(body.client_timezone, 100);
+    const clientTimezone = rawTimezone && /^[A-Za-z0-9_+\/-]{1,100}$/.test(rawTimezone) ? rawTimezone : null;
+    const rawLanguage = cleanOptionalText(body.client_language, 32);
+    const clientLanguage = rawLanguage && /^[A-Za-z0-9_-]{1,32}$/.test(rawLanguage) ? rawLanguage : null;
     const userAgent = cleanOptionalText(req.headers.get("user-agent"), 500) || "";
 
     let ownerUserId = DEFAULT_OWNER_USER_ID;
@@ -191,6 +195,8 @@ Deno.serve(async (req: Request) => {
       user_agent: userAgent || null,
       utm_source: utmSource,
       utm_campaign: utmCampaign,
+      client_timezone: clientTimezone,
+      client_language: clientLanguage,
       is_likely_human: isLikelyHuman,
     });
 
