@@ -223,22 +223,30 @@ assert.strictEqual(model.kpis.totalNormal, 1); // Biola
 assert.strictEqual(model.kpis.totalNoReaction, 2); // Tampa (bot-only) + Barry (delivery without tracking)
 assert.strictEqual(model.kpis.excludedBotEventsTotal, 2); // t3 25s open + t4 45s open
 
-// Verify UC Irvine revisit & late-night detection + explicit destinations + Japanese time units
+// Verify UC Irvine revisit & late-night detection + explicit destinations + Japanese time units + HC attribution
 const uci = model.strongList.find((x) => x.uni.id === 2);
 assert.ok(uci, 'UC Irvine should be in strongList');
+assert.strictEqual(uci.reactingRoleBadge, 'HC');
+assert.strictEqual(uci.reactingRoleType, 'hc');
 assert.strictEqual(
   uci.revisitSummary,
-  '再訪3回（Profile・YouTube）: 送信後35分(Profile), 12時間(Profile), 24時間(YouTube)',
+  '再訪3回（HC / Profile・YouTube）: 送信後35分(Profile), 12時間(Profile), 24時間(YouTube)',
   `Unexpected revisitSummary: ${uci.revisitSummary}`
 );
 assert.ok(!/\b\d+[dhm]\b/.test(uci.revisitSummary), 'Must use Japanese time units instead of d/h/m');
-assert.ok(uci.signalParts.includes('Profileリンク(2回)'), 'Must explicitly show Profileリンク');
-assert.ok(uci.signalParts.includes('YouTubeリンク(1回)'), 'Must explicitly show YouTubeリンク');
+assert.ok(uci.signalParts.includes('[HC] Profileリンク(2回)'), 'Must explicitly show [HC] Profileリンク');
+assert.ok(uci.signalParts.includes('[HC] YouTubeリンク(1回)'), 'Must explicitly show [HC] YouTubeリンク');
 assert.ok(!uci.signalParts.some((p) => p.includes('リンク反応(')), 'Must not show generic リンク反応');
 assert.strictEqual(uci.hasLateNightAccess, true, '04:00 PST access should flag late-night');
 assert.strictEqual(uci.uni.reportSlug, 'uci');
 assert.strictEqual(model.repliedList[0].uni.reportSlug, 'ucla');
-assert.strictEqual(model.activityLog.find((e) => e.uniId === 2).reportSlug, 'uci');
+const uciLog = model.activityLog.find((e) => e.uniId === 2);
+assert.strictEqual(uciLog.reportSlug, 'uci');
+assert.strictEqual(uciLog.actorRole, 'HC');
+assert.strictEqual(uciLog.actorCoachNames, 'Coach B');
+const biolaLog = model.activityLog.find((e) => e.uniId === 3);
+assert.strictEqual(biolaLog.actorRole, 'AC');
+assert.strictEqual(biolaLog.actorCoachNames, 'Coach C');
 
 // Verify Westcliff strong signals + Japanese badge
 const westcliff = model.strongList.find((x) => x.uni.id === 5);
@@ -296,9 +304,9 @@ assert.ok(tampa.crmNote.includes('1分以内自動アクセス1件除外'));
 // Verify LINE report text formats
 const strongLine = engine.formatStrongReactionLineText(model);
 assert.ok(strongLine.includes('【12/14〜12/21 メール反応速報（強い反応・未返信）】'));
-assert.ok(strongLine.includes('UC Irvine (NCAA D1 / Big West)'));
-assert.ok(strongLine.includes('再訪3回（Profile・YouTube）: 送信後35分(Profile), 12時間(Profile), 24時間(YouTube)'));
-assert.ok(strongLine.includes('Westcliff (NAIA / Cal Pac)'));
+assert.ok(strongLine.includes('UC Irvine (NCAA D1 / Big West) [HC]'));
+assert.ok(strongLine.includes('再訪3回（HC / Profile・YouTube）: 送信後35分(Profile), 12時間(Profile), 24時間(YouTube)'));
+assert.ok(strongLine.includes('Westcliff (NAIA / Cal Pac) [HC]'));
 
 const repliedLine = engine.formatRepliedLineText(model);
 assert.ok(repliedLine.includes('【12/14〜12/21 大学返信のご報告（1校）】'));
@@ -381,5 +389,105 @@ const outboundUpdatedModel = engine.buildReportModel({
   nowMs,
 });
 assert.strictEqual(outboundUpdatedModel.repliedList.length, 0, 'Must not use last_contact_at/updated_at as reply date');
+
+// Verify AC-only, mixed HC+AC revisit, and shared HC/AC address attribution
+const roleAttributionModel = engine.buildReportModel({
+  universities: [
+    { id: 20, name: 'AC Only School', region_code: 'ca', division: 'NCAA D1', conference: 'Big West', is_active: true, is_test: false },
+    { id: 21, name: 'Mixed HC AC School', region_code: 'fl', division: 'NCAA D2', conference: 'SSC', is_active: true, is_test: false },
+    { id: 22, name: 'Shared Address School', region_code: 'tx', division: 'NAIA', conference: 'RRAC', is_active: true, is_test: false },
+  ],
+  favIds: [],
+  contacts: [
+    { id: 'c20-ac', university_id: 20, coach_role: 'assistant_coach', coach_name: 'AC Alpha', coach_email: 'ac@school20.edu', contact_status: 'contacted' },
+    { id: 'c21-hc', university_id: 21, coach_role: 'head_coach', coach_name: 'HC Beta', coach_email: 'hc@school21.edu', contact_status: 'contacted' },
+    { id: 'c21-ac', university_id: 21, coach_role: 'assistant_coach', coach_name: 'AC Beta', coach_email: 'ac@school21.edu', contact_status: 'contacted' },
+    { id: 'c22-hc', university_id: 22, coach_role: 'head_coach', coach_name: 'HC Gamma', coach_email: 'soccer@school22.edu', contact_status: 'contacted' },
+    { id: 'c22-ac', university_id: 22, coach_role: 'assistant_coach', coach_name: 'AC Gamma', coach_email: 'soccer@school22.edu', contact_status: 'contacted' },
+  ],
+  history: [],
+  pipeline: [],
+  tracking: [
+    {
+      id: 't20',
+      contact_id: 'c20-ac',
+      university_id: 20,
+      recipient_email: 'ac@school20.edu',
+      stage: 'initial',
+      is_test: false,
+      status: 'sent',
+      sent_at: '2026-12-15T00:00:00Z',
+      created_at: '2026-12-15T00:00:00Z',
+    },
+    {
+      id: 't21-hc',
+      contact_id: 'c21-hc',
+      university_id: 21,
+      recipient_email: 'hc@school21.edu',
+      stage: 'initial',
+      is_test: false,
+      status: 'sent',
+      sent_at: '2026-12-15T00:00:00Z',
+      created_at: '2026-12-15T00:00:00Z',
+      first_profile_at: '2026-12-15T01:00:00Z',
+    },
+    {
+      id: 't21-ac',
+      contact_id: 'c21-ac',
+      university_id: 21,
+      recipient_email: 'ac@school21.edu',
+      stage: 'initial',
+      is_test: false,
+      status: 'sent',
+      sent_at: '2026-12-15T00:00:00Z',
+      created_at: '2026-12-15T00:00:00Z',
+      first_youtube_at: '2026-12-15T03:00:00Z',
+    },
+    {
+      id: 't22-shared',
+      contact_id: 'c22-hc',
+      university_id: 22,
+      recipient_email: 'soccer@school22.edu',
+      stage: 'initial',
+      is_test: false,
+      status: 'sent',
+      sent_at: '2026-12-15T00:00:00Z',
+      created_at: '2026-12-15T00:00:00Z',
+      first_profile_at: '2026-12-15T02:00:00Z',
+      last_profile_at: '2026-12-15T04:00:00Z',
+    },
+  ],
+  signals: [
+    { tracking_id: 't20', event: 'resume_click', video_slot: '', first_at: '2026-12-15T01:00:00Z', last_at: '2026-12-15T01:00:00Z', signals: 1 },
+  ],
+  deliveries: [],
+  profileEvents: [],
+  filters: baseFilters,
+  nowMs,
+});
+
+const s20 = roleAttributionModel.strongList.find((x) => x.uni.id === 20);
+assert.strictEqual(s20.reactingRoleBadge, 'AC');
+assert.strictEqual(s20.reactingRoleType, 'ac');
+assert.ok(s20.signalParts.includes('[AC] Resume PDFダウンロード'));
+
+const s21 = roleAttributionModel.strongList.find((x) => x.uni.id === 21);
+assert.strictEqual(s21.reactingRoleBadge, 'HC・AC');
+assert.strictEqual(s21.reactingRoleType, 'both');
+assert.strictEqual(
+  s21.revisitSummary,
+  '再訪2回（HC・AC / Profile・YouTube）: 送信後1時間(HC:Profile), 3時間(AC:YouTube)'
+);
+assert.ok(s21.signalParts.includes('[HC] Profileリンク(1回)'));
+assert.ok(s21.signalParts.includes('[AC] YouTubeリンク(1回)'));
+
+const s22 = roleAttributionModel.strongList.find((x) => x.uni.id === 22);
+assert.strictEqual(s22.reactingRoleBadge, 'HC／AC（共有）');
+assert.strictEqual(s22.reactingRoleType, 'shared');
+assert.ok(s22.revisitSummary.includes('再訪2回（HC／AC（共有） / Profile）'));
+assert.strictEqual(
+  roleAttributionModel.activityLog.find((e) => e.uniId === 22).actorRole,
+  'HC／AC（共有）'
+);
 
 console.log('PASS: reaction-report engine, safety, bot-exclusion, 30m revisit, 4-rank classification, LINE formatters, and filters');

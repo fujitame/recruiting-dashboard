@@ -707,6 +707,35 @@ html, body {
   background: #ede9fe;
   color: #5b21b6;
 }
+.role-badge {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.role-hc {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.role-ac {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+.role-both {
+  background: #fef3c7;
+  color: #92400e;
+}
+.role-shared {
+  background: #edf2f7;
+  color: #4a5568;
+}
+.role-other {
+  background: #edf2f7;
+  color: #4a5568;
+}
 .signal-list {
   margin: 0;
   padding-left: 16px;

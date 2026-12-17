@@ -546,6 +546,35 @@
       return diff >= -5000 && diff <= BOT_WINDOW_MS;
     }
 
+    function resolveActorInfo(uniId, contactId, recipientEmail) {
+      const uniList = contactsByUni.get(uniId) || [];
+      const emailNorm = String(recipientEmail || '').trim().toLowerCase();
+      const matched = uniList
+        .filter(
+          (c) =>
+            (contactId && String(c.id) === String(contactId)) ||
+            (emailNorm && String(c.coach_email || '').trim().toLowerCase() === emailNorm)
+        )
+        .sort((a, b) => {
+          const ra = a.coach_role === 'head_coach' ? 0 : a.coach_role === 'assistant_coach' ? 1 : 2;
+          const rb = b.coach_role === 'head_coach' ? 0 : b.coach_role === 'assistant_coach' ? 1 : 2;
+          return ra - rb;
+        });
+      const roles = Array.from(new Set(matched.map((c) => formatRoleLabel(c.coach_role))));
+      const isShared = matched.length > 1;
+      let actorRole = 'Coach';
+      let actorRoleType = 'other';
+      if (isShared) {
+        actorRole = `${roles.join('／') || 'Coach'}（共有）`;
+        actorRoleType = 'shared';
+      } else if (roles.length === 1) {
+        actorRole = roles[0];
+        actorRoleType = roles[0] === 'HC' ? 'hc' : roles[0] === 'AC' ? 'ac' : 'other';
+      }
+      const actorCoachNames = matched.map((c) => c.coach_name).filter(Boolean).join(' / ');
+      return { actorRole, actorRoleType, actorCoachNames };
+    }
+
     function addTimestampCandidates(t, rawStart, rawEnd, meta) {
       const timestamps = [];
       const t1 = rawStart ? Date.parse(rawStart) : NaN;
@@ -554,6 +583,7 @@
       if (Number.isFinite(t2) && (!Number.isFinite(t1) || Math.abs(t2 - t1) >= 1000)) {
         timestamps.push(t2);
       }
+      const actor = resolveActorInfo(t._uniId, t.contact_id, t.recipient_email || t._contact?.coach_email);
       for (const tsMs of timestamps) {
         const within1Min = isWithinBotWindow(tsMs, t._sentMs);
         const isBot = Boolean(meta.automatedFlag || within1Min);
@@ -576,6 +606,9 @@
           botReason,
           stage: t.stage || 'initial',
           coachName: t._contact?.coach_name || '',
+          actorRole: actor.actorRole,
+          actorRoleType: actor.actorRoleType,
+          actorCoachNames: actor.actorCoachNames,
           recipientEmail: t.recipient_email || '',
           localTime: getLocalTimeInfo(tsMs, t._timezone),
         });
@@ -718,6 +751,11 @@
       };
       const mapped = peMap[pe.event_type];
       if (!mapped) continue;
+      const actor = resolveActorInfo(
+        uniId,
+        pe.contact_id || (Array.isArray(delivery?.contact_ids) && delivery.contact_ids.length === 1 ? delivery.contact_ids[0] : null),
+        delivery?.recipient_email || contact?.coach_email
+      );
       pushEvent(uniId, {
         uniId,
         tsMs,
@@ -732,6 +770,9 @@
         botReason: within1Min ? '送信後1分以内' : isPageViewBot ? '非人間/短時間閲覧' : '',
         stage: delivery?.stage || 'initial',
         coachName: contact?.coach_name || '',
+        actorRole: actor.actorRole,
+        actorRoleType: actor.actorRoleType,
+        actorCoachNames: actor.actorCoachNames,
         recipientEmail: delivery?.recipient_email || contact?.coach_email || '',
         localTime: getLocalTimeInfo(tsMs, uniMap.get(uniId).timezone),
       });
@@ -821,30 +862,42 @@
       const visitClusters = [];
       for (const e of revisitEligible) {
         const dest = e.targetName || e.label || '不明';
+        const role = e.actorRole || 'Coach';
         if (!visitClusters.length || e.tsMs - visitClusters[visitClusters.length - 1].tsMs >= REVISIT_GAP_MS) {
-          visitClusters.push({ tsMs: e.tsMs, targets: [dest] });
+          visitClusters.push({ tsMs: e.tsMs, targets: [dest], roles: [role] });
         } else {
           const cur = visitClusters[visitClusters.length - 1];
           if (!cur.targets.includes(dest)) cur.targets.push(dest);
+          if (!cur.roles.includes(role)) cur.roles.push(role);
         }
       }
       const hasRevisit = visitClusters.length >= 2;
       const earliestRefSentMs = (uniSentInPeriod[0] || uniSentAll[0])?.sentMs;
       const allRevisitTargets = [];
+      const allRevisitRoles = [];
       const revisitStepLabels = [];
       if (hasRevisit) {
         for (const cluster of visitClusters) {
+          for (const role of cluster.roles) {
+            if (!allRevisitRoles.includes(role)) allRevisitRoles.push(role);
+          }
           for (const tgt of cluster.targets) {
             if (!allRevisitTargets.includes(tgt)) allRevisitTargets.push(tgt);
           }
+        }
+        const showPerClusterRole = allRevisitRoles.length > 1;
+        for (const cluster of visitClusters) {
           const priorSent = uniSentAll.filter((s) => s.sentMs <= cluster.tsMs + 5000);
           const ref = priorSent.length ? priorSent[0].sentMs : earliestRefSentMs;
           const elapsed = Number.isFinite(ref) ? formatElapsedShort(cluster.tsMs - ref) : formatJstShort(cluster.tsMs);
-          revisitStepLabels.push(`${elapsed}(${cluster.targets.join('・')})`);
+          const targetDesc = showPerClusterRole
+            ? `${cluster.roles.join('・')}:${cluster.targets.join('・')}`
+            : cluster.targets.join('・');
+          revisitStepLabels.push(`${elapsed}(${targetDesc})`);
         }
       }
       const revisitSummary = hasRevisit
-        ? `再訪${visitClusters.length}回（${allRevisitTargets.join('・')}）: 送信後${revisitStepLabels.join(', ')}`
+        ? `再訪${visitClusters.length}回（${allRevisitRoles.join('・')} / ${allRevisitTargets.join('・')}）: 送信後${revisitStepLabels.join(', ')}`
         : '';
 
       const hasResume = validEvents.some((e) => e.category === 'resume');
@@ -895,33 +948,62 @@
           replyCount: uniReplies.length,
         });
       } else if (hasResume || hasVideo30s || hasRevisit) {
+        const roleTagFor = (evs) => {
+          const roles = Array.from(new Set(evs.map((e) => e.actorRole).filter(Boolean)));
+          return roles.length ? `[${roles.join('・')}] ` : '';
+        };
+        const video30sEvents = validEvents.filter((e) => e.kind === 'video_30s');
+        const videoStartEvents = validEvents.filter((e) => e.kind === 'video_start');
+        const resumeEvents = validEvents.filter((e) => e.category === 'resume');
+        const profileOpEvents = validEvents.filter((e) => e.category === 'profile');
+        const profileLinkEvents = validEvents.filter((e) => e.kind === 'profile_link');
+        const youtubeLinkEvents = validEvents.filter((e) => e.kind === 'youtube_link');
+        const profileYoutubeLinkEvents = validEvents.filter(
+          (e) => e.kind === 'profile_youtube_click' || e.kind === 'ppe_youtube_click'
+        );
+
+        const allReactingRoles = Array.from(new Set(validEvents.map((e) => e.actorRole).filter(Boolean)));
+        const reactingRoleBadge = allReactingRoles.length ? allReactingRoles.join('・') : 'Coach';
+        const reactingRoleType = allReactingRoles.some((r) => r.includes('共有'))
+          ? 'shared'
+          : allReactingRoles.length > 1
+            ? 'both'
+            : allReactingRoles[0] === 'HC'
+              ? 'hc'
+              : allReactingRoles[0] === 'AC'
+                ? 'ac'
+                : 'other';
+
         const signalParts = [];
         const lineSignalParts = [];
         if (hasVideo30s) {
-          signalParts.push('動画累計30秒以上再生');
-          lineSignalParts.push('動画30秒以上再生');
+          const tag = roleTagFor(video30sEvents);
+          signalParts.push(`${tag}動画累計30秒以上再生`);
+          lineSignalParts.push(`${tag}動画30秒以上再生`);
         } else if (hasVideoStart) {
-          signalParts.push('動画再生開始');
-          lineSignalParts.push('動画再生開始');
+          const tag = roleTagFor(videoStartEvents);
+          signalParts.push(`${tag}動画再生開始`);
+          lineSignalParts.push(`${tag}動画再生開始`);
         }
         if (hasResume) {
-          signalParts.push('Resume PDFダウンロード');
-          lineSignalParts.push('Resume DL');
+          const tag = roleTagFor(resumeEvents);
+          signalParts.push(`${tag}Resume PDFダウンロード`);
+          lineSignalParts.push(`${tag}Resume DL`);
         }
         if (hasRevisit) {
           lineSignalParts.push(revisitSummary);
         }
         if (profileEventCount > 0) {
-          signalParts.push(`Profile操作(${profileEventCount}回)`);
+          signalParts.push(`${roleTagFor(profileOpEvents)}Profile操作(${profileEventCount}回)`);
         }
         if (profileLinkCount > 0) {
-          signalParts.push(`Profileリンク(${profileLinkCount}回)`);
+          signalParts.push(`${roleTagFor(profileLinkEvents)}Profileリンク(${profileLinkCount}回)`);
         }
         if (youtubeLinkCount > 0) {
-          signalParts.push(`YouTubeリンク(${youtubeLinkCount}回)`);
+          signalParts.push(`${roleTagFor(youtubeLinkEvents)}YouTubeリンク(${youtubeLinkCount}回)`);
         }
         if (profileYoutubeLinkCount > 0) {
-          signalParts.push(`Profile内YouTubeリンク(${profileYoutubeLinkCount}回)`);
+          signalParts.push(`${roleTagFor(profileYoutubeLinkEvents)}Profile内YouTubeリンク(${profileYoutubeLinkCount}回)`);
         }
 
         const badgeReasons = [];
@@ -932,6 +1014,8 @@
         strongList.push({
           uni,
           coachSummary,
+          reactingRoleBadge,
+          reactingRoleType,
           badgeLabel: `🔥 強い反応（${badgeReasons.join('・')}）`,
           signalParts,
           lineSummary: lineSignalParts.join('、'),
@@ -1040,7 +1124,7 @@
     } else {
       for (const item of strongList) {
         lines.push(
-          `・${item.uni.name} (${item.uni.division} / ${item.uni.conference})：${item.lineSummary}（最終 ${item.latestReactionText}）`
+          `・${item.uni.name} (${item.uni.division} / ${item.uni.conference}) [${item.reactingRoleBadge}]：${item.lineSummary}（最終 ${item.latestReactionText}）`
         );
       }
     }
@@ -1551,6 +1635,7 @@
                           </td>
                           <td>
                             <span class="rank-badge rank-strong">${escapeHtml(item.badgeLabel)}</span>
+                            <br><span class="role-badge role-${escapeHtml(item.reactingRoleType)}">反応: ${escapeHtml(item.reactingRoleBadge)}</span>
                             ${item.hasLateNightAccess ? '<br><span class="night-badge">※深夜帯アクセス含む</span>' : ''}
                           </td>
                           <td>
@@ -1731,6 +1816,7 @@
                         <tr>
                           <th>日時 (JST)</th>
                           <th>大学名・区分</th>
+                          <th>HC / AC</th>
                           <th>アクション種別</th>
                           <th>詳細内容（現地時刻・経過など）</th>
                         </tr>
@@ -1744,6 +1830,10 @@
                             <td>
                               <span class="school-cell-title">${ev.fav ? '<span class="fav-star">★</span>' : ''}${renderSchoolName(ev.universityName, ev.reportSlug)}</span>
                               <span class="badge ${divBadgeClass(ev.division)}">${escapeHtml(ev.division)}</span>
+                            </td>
+                            <td style="white-space:nowrap">
+                              <span class="role-badge role-${escapeHtml(ev.actorRoleType || 'other')}">${escapeHtml(ev.actorRole || 'Coach')}</span>
+                              ${ev.actorCoachNames ? `<div class="school-cell-meta">${escapeHtml(ev.actorCoachNames)}</div>` : ''}
                             </td>
                             <td>
                               ${
