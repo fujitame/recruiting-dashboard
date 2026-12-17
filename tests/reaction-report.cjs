@@ -490,4 +490,29 @@ assert.strictEqual(
   'HC／AC（共有）'
 );
 
+// Verify Section 5 (noReactionList) filtering: query, uniId, stage, minDays, checkedOnly
+assert.strictEqual(engine.filterNoReactionList(model.noReactionList, { query: 'barry' }).length, 1);
+assert.strictEqual(engine.filterNoReactionList(model.noReactionList, { query: 'Coach D' }).length, 1);
+assert.strictEqual(engine.filterNoReactionList(model.noReactionList, { uniId: '6' }).length, 1);
+assert.strictEqual(engine.filterNoReactionList(model.noReactionList, { stage: '初回メール' }).length, 2);
+assert.strictEqual(engine.filterNoReactionList(model.noReactionList, { minDays: 4 }).length, 1);
+assert.strictEqual(
+  engine.filterNoReactionList(model.noReactionList, { checkedOnly: true, checkedIds: new Set([4]) })[0].uni.id,
+  4
+);
+
+// Verify Section 4 (activityLog) filtering: query, uniId, role, action, checkedOnly
+assert.strictEqual(engine.filterActivityLog(roleAttributionModel.activityLog, { query: 'Mixed HC AC' }).length, 2);
+assert.strictEqual(engine.filterActivityLog(roleAttributionModel.activityLog, { uniId: 20 }).length, 1);
+assert.strictEqual(engine.filterActivityLog(roleAttributionModel.activityLog, { role: 'ac' }).length, 2);
+assert.strictEqual(engine.filterActivityLog(roleAttributionModel.activityLog, { role: 'shared' }).length, 2);
+assert.strictEqual(
+  engine.filterActivityLog(roleAttributionModel.activityLog, { action: 'Resume PDFダウンロード' }).length,
+  1
+);
+assert.strictEqual(
+  engine.filterActivityLog(roleAttributionModel.activityLog, { checkedOnly: true, checkedIds: new Set([21]) }).length,
+  2
+);
+
 console.log('PASS: reaction-report engine, safety, bot-exclusion, 30m revisit, 4-rank classification, LINE formatters, and filters');

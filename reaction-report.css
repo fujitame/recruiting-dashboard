@@ -782,6 +782,52 @@ html, body {
   display: none;
 }
 
+/* Section-level filter bar & row selection */
+.section-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.section-filter-input {
+  flex: 1 1 200px;
+  min-width: 170px;
+  padding: 5px 9px;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text);
+  background: #fff;
+}
+.section-filter-select {
+  padding: 5px 8px;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text);
+  background: #fff;
+  max-width: 240px;
+}
+.section-filter-info {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.row-select-cb {
+  width: 14px;
+  height: 14px;
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 /* Print Preview Banner & Screen Mode */
 .print-preview-banner {
   background: #1e293b;
@@ -815,6 +861,8 @@ body.print-preview-mode {
 body.print-preview-mode .report-header,
 body.print-preview-mode .filter-bar,
 body.print-preview-mode .section-actions,
+body.print-preview-mode .section-filter-bar,
+body.print-preview-mode .row-select-cb,
 body.print-preview-mode .line-preview-box {
   display: none !important;
 }
@@ -908,6 +956,8 @@ body.print-preview-mode .include-in-print .page-break-indicator {
   .report-header,
   .filter-bar,
   .section-actions,
+  .section-filter-bar,
+  .row-select-cb,
   .line-preview-box,
   .print-preview-banner,
   .page-break-indicator,

@@ -1156,6 +1156,65 @@
     return lines.join('\n');
   }
 
+  function filterNoReactionList(list, opts = {}) {
+    const query = String(opts.query || '').trim().toLowerCase();
+    const uniId = opts.uniId != null && opts.uniId !== '' && opts.uniId !== 'all' ? Number(opts.uniId) : null;
+    const stage = opts.stage && opts.stage !== 'all' ? String(opts.stage) : null;
+    const minDays = Number(opts.minDays || 0);
+    const checkedOnly = Boolean(opts.checkedOnly);
+    const checkedIds = opts.checkedIds instanceof Set ? opts.checkedIds : new Set(opts.checkedIds || []);
+
+    return (list || []).filter((item) => {
+      if (uniId != null && Number(item.uni.id) !== uniId) return false;
+      if (stage && item.sentStage !== stage) return false;
+      if (minDays > 0 && Number(item.zeroReactionDays || 0) < minDays) return false;
+      if (checkedOnly && !checkedIds.has(Number(item.uni.id))) return false;
+      if (query) {
+        const hay = [
+          item.uni.name,
+          item.uni.conference,
+          item.uni.regionLabel,
+          item.targetCoaches,
+          item.crmNote,
+          item.sentStage,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+  }
+
+  function filterActivityLog(list, opts = {}) {
+    const query = String(opts.query || '').trim().toLowerCase();
+    const uniId = opts.uniId != null && opts.uniId !== '' && opts.uniId !== 'all' ? Number(opts.uniId) : null;
+    const role = opts.role && opts.role !== 'all' ? String(opts.role) : null;
+    const action = opts.action && opts.action !== 'all' ? String(opts.action) : null;
+    const checkedOnly = Boolean(opts.checkedOnly);
+    const checkedIds = opts.checkedIds instanceof Set ? opts.checkedIds : new Set(opts.checkedIds || []);
+
+    return (list || []).filter((ev) => {
+      if (uniId != null && Number(ev.uniId) !== uniId) return false;
+      if (role && ev.actorRoleType !== role) return false;
+      if (action && ev.label !== action) return false;
+      if (checkedOnly && !checkedIds.has(Number(ev.uniId))) return false;
+      if (query) {
+        const hay = [
+          ev.universityName,
+          ev.actorCoachNames,
+          ev.actorRole,
+          ev.label,
+          ev.detail,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+  }
+
   const engine = {
     BOT_WINDOW_MS,
     REVISIT_GAP_MS,
@@ -1172,6 +1231,8 @@
     formatElapsedShort,
     getLocalTimeInfo,
     buildReportModel,
+    filterNoReactionList,
+    filterActivityLog,
     formatStrongReactionLineText,
     formatRepliedLineText,
   };
@@ -1210,9 +1271,22 @@
     noReactionExpanded: false,
     activityLogExpanded: false,
     printPreviewMode: false,
+    noReactionSearch: '',
+    noReactionUniId: 'all',
+    noReactionStage: 'all',
+    noReactionMinDays: 0,
+    noReactionCheckedOnly: false,
+    noReactionCheckedIds: new Set(),
+    activityLogSearch: '',
+    activityLogUniId: 'all',
+    activityLogRole: 'all',
+    activityLogAction: 'all',
+    activityLogCheckedOnly: false,
+    activityLogCheckedIds: new Set(),
   };
 
   let rawData = null;
+  let lastModel = null;
   let loadEpoch = 0;
   let toastTimer = null;
 
@@ -1428,6 +1502,38 @@
       filters: uiState,
       nowMs: Date.now(),
     });
+    lastModel = model;
+
+    if (
+      uiState.noReactionUniId !== 'all' &&
+      !model.noReactionList.some((x) => String(x.uni.id) === String(uiState.noReactionUniId))
+    ) {
+      uiState.noReactionUniId = 'all';
+    }
+    if (
+      uiState.activityLogUniId !== 'all' &&
+      !model.activityLog.some((x) => String(x.uniId) === String(uiState.activityLogUniId))
+    ) {
+      uiState.activityLogUniId = 'all';
+    }
+
+    const noReactionUniOptions = model.noReactionList
+      .slice()
+      .sort((a, b) => a.uni.name.localeCompare(b.uni.name, 'en'));
+    const noReactionStages = Array.from(new Set(model.noReactionList.map((x) => x.sentStage).filter(Boolean)));
+
+    const logUniMap = new Map();
+    const logActionSet = new Set();
+    for (const ev of model.activityLog) {
+      const uid = Number(ev.uniId);
+      if (!logUniMap.has(uid)) {
+        logUniMap.set(uid, { id: uid, name: ev.universityName, count: 0 });
+      }
+      logUniMap.get(uid).count++;
+      if (ev.label) logActionSet.add(ev.label);
+    }
+    const logUniOptions = Array.from(logUniMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+    const logActions = Array.from(logActionSet);
 
     const strongLineText = formatStrongReactionLineText(model);
     const repliedLineText = formatRepliedLineText(model);
@@ -1726,7 +1832,7 @@
           <div class="page-break-indicator">──── Page Break（別ページ：反応なし・未返信一覧） ────</div>
           <div class="section-head">
             <div class="section-title-group">
-              <h2>⑤ ⚪ 期間内「反応なし」・未返信の学校一覧 <span class="section-count-pill">${model.noReactionList.length}校</span></h2>
+              <h2>⑤ ⚪ 期間内「反応なし」・未返信の学校一覧 <span id="no-reaction-count-pill" class="section-count-pill">${model.noReactionList.length}校</span></h2>
               <p class="section-sub">期間内に送信記録があり、有効な反応がゼロ（または1分以内Botのみ）の学校</p>
             </div>
             <div class="section-actions screen-only">
@@ -1744,44 +1850,34 @@
           <div class="collapsible-body" ${uiState.noReactionExpanded ? '' : 'hidden'}>
             ${
               model.noReactionList.length
-                ? `<div class="table-wrap">
-                    <table class="report-table">
-                      <thead>
-                        <tr>
-                          <th>大学名・区分・地区</th>
-                          <th>送信日時 (JST)</th>
-                          <th>反応ゼロ経過日数</th>
-                          <th>宛先コーチ・役職</th>
-                          <th>備考・CRM状態</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        ${model.noReactionList
-                          .map(
-                            (item) => `
-                          <tr>
-                            <td>
-                              <div class="school-cell-title">${item.uni.fav ? '<span class="fav-star">★</span>' : ''}${renderSchoolName(item.uni.name, item.uni.reportSlug)}</div>
-                              <div class="school-cell-meta">
-                                <span class="badge ${divBadgeClass(item.uni.division)}">${escapeHtml(item.uni.division)}</span>
-                                ${escapeHtml(item.uni.regionLabel)}
-                              </div>
-                            </td>
-                            <td style="white-space:nowrap">
-                              <strong>${escapeHtml(item.sentText)}</strong>
-                              <div class="school-cell-meta">${escapeHtml(item.sentStage)}</div>
-                            </td>
-                            <td style="white-space:nowrap">
-                              <span class="days-badge ${item.zeroReactionDays >= 3 ? 'warn' : ''}">${item.zeroReactionDays}日経過</span>
-                            </td>
-                            <td>${escapeHtml(item.targetCoaches)}</td>
-                            <td>${escapeHtml(item.crmNote)}</td>
-                          </tr>`
-                          )
-                          .join('')}
-                      </tbody>
-                    </table>
-                  </div>`
+                ? `<div class="section-filter-bar screen-only">
+                    <input type="search" id="no-reaction-search" class="section-filter-input" value="${escapeHtml(uiState.noReactionSearch)}" placeholder="大学名・コーチ名・備考で検索…">
+                    <select id="no-reaction-uni" class="section-filter-select" aria-label="大学を選択">
+                      <option value="all" ${uiState.noReactionUniId === 'all' ? 'selected' : ''}>大学：すべて (${noReactionUniOptions.length}校)</option>
+                      ${noReactionUniOptions
+                        .map((item) => `<option value="${item.uni.id}" ${String(uiState.noReactionUniId) === String(item.uni.id) ? 'selected' : ''}>${escapeHtml(item.uni.name)}</option>`)
+                        .join('')}
+                    </select>
+                    <select id="no-reaction-stage" class="section-filter-select" aria-label="送信段階で絞り込む">
+                      <option value="all" ${uiState.noReactionStage === 'all' ? 'selected' : ''}>段階：すべて</option>
+                      ${noReactionStages
+                        .map((st) => `<option value="${escapeHtml(st)}" ${uiState.noReactionStage === st ? 'selected' : ''}>${escapeHtml(st)}</option>`)
+                        .join('')}
+                    </select>
+                    <select id="no-reaction-min-days" class="section-filter-select" aria-label="経過日数で絞り込む">
+                      <option value="0" ${Number(uiState.noReactionMinDays) === 0 ? 'selected' : ''}>経過日数：すべて</option>
+                      <option value="3" ${Number(uiState.noReactionMinDays) === 3 ? 'selected' : ''}>3日以上経過</option>
+                      <option value="7" ${Number(uiState.noReactionMinDays) === 7 ? 'selected' : ''}>7日以上経過</option>
+                      <option value="14" ${Number(uiState.noReactionMinDays) === 14 ? 'selected' : ''}>14日以上経過</option>
+                    </select>
+                    <label class="filter-checkbox">
+                      <input id="no-reaction-checked-only" type="checkbox" ${uiState.noReactionCheckedOnly ? 'checked' : ''}>
+                      ✔ チェック校のみ (<span id="no-reaction-checked-count">${uiState.noReactionCheckedIds.size}</span>)
+                    </label>
+                    <button type="button" id="no-reaction-clear" class="btn btn-sm">条件クリア</button>
+                    <span id="no-reaction-count-info" class="section-filter-info"></span>
+                  </div>
+                  <div id="no-reaction-table-wrap"></div>`
                 : '<div class="empty-state">指定期間・条件で「反応なし・未返信」の学校はありません。</div>'
             }
           </div>
@@ -1792,7 +1888,7 @@
           <div class="page-break-indicator">──── Page Break（別ページ：日別・時系列アクティビティログ） ────</div>
           <div class="section-head">
             <div class="section-title-group">
-              <h2>④ 📅 日別・時系列アクティビティログ <span class="section-count-pill">${model.activityLog.length}件</span></h2>
+              <h2>④ 📅 日別・時系列アクティビティログ <span id="activity-log-count-pill" class="section-count-pill">${model.activityLog.length}件</span></h2>
               <p class="section-sub">期間内の検知ログ（新しい順・1分以内Bot除外OFF時は機械的アクセスをグレー表示）</p>
             </div>
             <div class="section-actions screen-only">
@@ -1810,50 +1906,34 @@
           <div class="collapsible-body" ${uiState.activityLogExpanded ? '' : 'hidden'}>
             ${
               model.activityLog.length
-                ? `<div class="table-wrap">
-                    <table class="report-table">
-                      <thead>
-                        <tr>
-                          <th>日時 (JST)</th>
-                          <th>大学名・区分</th>
-                          <th>HC / AC</th>
-                          <th>アクション種別</th>
-                          <th>詳細内容（現地時刻・経過など）</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        ${model.activityLog
-                          .map(
-                            (ev) => `
-                          <tr class="${ev.isBot ? 'bot-row' : ''}">
-                            <td style="white-space:nowrap">${escapeHtml(formatJstShort(ev.tsMs))}</td>
-                            <td>
-                              <span class="school-cell-title">${ev.fav ? '<span class="fav-star">★</span>' : ''}${renderSchoolName(ev.universityName, ev.reportSlug)}</span>
-                              <span class="badge ${divBadgeClass(ev.division)}">${escapeHtml(ev.division)}</span>
-                            </td>
-                            <td style="white-space:nowrap">
-                              <span class="role-badge role-${escapeHtml(ev.actorRoleType || 'other')}">${escapeHtml(ev.actorRole || 'Coach')}</span>
-                              ${ev.actorCoachNames ? `<div class="school-cell-meta">${escapeHtml(ev.actorCoachNames)}</div>` : ''}
-                            </td>
-                            <td>
-                              ${
-                                ev.isBot
-                                  ? `<span class="bot-badge">🤖 機械的開封 (${escapeHtml(ev.label)})</span>`
-                                  : `<strong>${escapeHtml(ev.label)}</strong>`
-                              }
-                            </td>
-                            <td>
-                              ${escapeHtml(ev.detail)}
-                              ${ev.botReason ? ` · ${escapeHtml(ev.botReason)}` : ''}
-                              ${ev.localTime ? ` · 現地 ${escapeHtml(ev.localTime.label)}${ev.localTime.isLateNight ? '（深夜帯）' : ''}` : ''}
-                              ${Number.isFinite(ev.sentMs) ? ` · 送信後 ${escapeHtml(formatElapsedShort(ev.tsMs - ev.sentMs))}` : ''}
-                            </td>
-                          </tr>`
-                          )
-                          .join('')}
-                      </tbody>
-                    </table>
-                  </div>`
+                ? `<div class="section-filter-bar screen-only">
+                    <input type="search" id="activity-log-search" class="section-filter-input" value="${escapeHtml(uiState.activityLogSearch)}" placeholder="大学名・コーチ・アクションで検索…">
+                    <select id="activity-log-uni" class="section-filter-select" aria-label="大学を選択">
+                      <option value="all" ${uiState.activityLogUniId === 'all' ? 'selected' : ''}>大学：すべて (${logUniOptions.length}校)</option>
+                      ${logUniOptions
+                        .map((u) => `<option value="${u.id}" ${String(uiState.activityLogUniId) === String(u.id) ? 'selected' : ''}>${escapeHtml(u.name)} (${u.count}件)</option>`)
+                        .join('')}
+                    </select>
+                    <select id="activity-log-role" class="section-filter-select" aria-label="HC・ACで絞り込む">
+                      <option value="all" ${uiState.activityLogRole === 'all' ? 'selected' : ''}>HC/AC：すべて</option>
+                      <option value="hc" ${uiState.activityLogRole === 'hc' ? 'selected' : ''}>HCのみ</option>
+                      <option value="ac" ${uiState.activityLogRole === 'ac' ? 'selected' : ''}>ACのみ</option>
+                      <option value="shared" ${uiState.activityLogRole === 'shared' ? 'selected' : ''}>HC／AC（共有）</option>
+                    </select>
+                    <select id="activity-log-action" class="section-filter-select" aria-label="アクション種別で絞り込む">
+                      <option value="all" ${uiState.activityLogAction === 'all' ? 'selected' : ''}>アクション種別：すべて</option>
+                      ${logActions
+                        .map((act) => `<option value="${escapeHtml(act)}" ${uiState.activityLogAction === act ? 'selected' : ''}>${escapeHtml(act)}</option>`)
+                        .join('')}
+                    </select>
+                    <label class="filter-checkbox">
+                      <input id="activity-log-checked-only" type="checkbox" ${uiState.activityLogCheckedOnly ? 'checked' : ''}>
+                      ✔ チェック校のみ (<span id="activity-log-checked-count">${uiState.activityLogCheckedIds.size}</span>)
+                    </label>
+                    <button type="button" id="activity-log-clear" class="btn btn-sm">条件クリア</button>
+                    <span id="activity-log-count-info" class="section-filter-info"></span>
+                  </div>
+                  <div id="activity-log-table-wrap"></div>`
                 : '<div class="empty-state">指定期間・条件でのアクティビティログはありません。</div>'
             }
           </div>
@@ -1861,8 +1941,222 @@
       </main>
     `;
 
+    renderNoReactionTable(model);
+    renderActivityLogTable(model);
     wireEvents(strongLineText, repliedLineText);
     applyBodyPrintPreviewState();
+  }
+
+  function renderNoReactionTable(model) {
+    const wrap = document.getElementById('no-reaction-table-wrap');
+    if (!wrap || !model) return;
+    const filtered = filterNoReactionList(model.noReactionList, {
+      query: uiState.noReactionSearch,
+      uniId: uiState.noReactionUniId,
+      stage: uiState.noReactionStage,
+      minDays: uiState.noReactionMinDays,
+      checkedOnly: uiState.noReactionCheckedOnly,
+      checkedIds: uiState.noReactionCheckedIds,
+    });
+
+    const pill = document.getElementById('no-reaction-count-pill');
+    if (pill) {
+      pill.textContent =
+        filtered.length === model.noReactionList.length
+          ? `${model.noReactionList.length}校`
+          : `${filtered.length} / ${model.noReactionList.length}校`;
+    }
+    const info = document.getElementById('no-reaction-count-info');
+    if (info) info.textContent = `表示中 ${filtered.length}校 / 全${model.noReactionList.length}校`;
+    const checkedCountEl = document.getElementById('no-reaction-checked-count');
+    if (checkedCountEl) checkedCountEl.textContent = String(uiState.noReactionCheckedIds.size);
+
+    if (!filtered.length) {
+      wrap.innerHTML = '<div class="empty-state">絞り込み条件に一致する学校はありません。</div>';
+      return;
+    }
+
+    const allVisibleChecked = filtered.every((item) => uiState.noReactionCheckedIds.has(Number(item.uni.id)));
+
+    wrap.innerHTML = `
+      <div class="table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>
+                <input id="no-reaction-select-all" type="checkbox" class="row-select-cb screen-only" ${allVisibleChecked ? 'checked' : ''} title="表示中の大学をすべて選択/解除">
+                大学名・区分・地区
+              </th>
+              <th>送信日時 (JST)</th>
+              <th>反応ゼロ経過日数</th>
+              <th>宛先コーチ・役職</th>
+              <th>備考・CRM状態</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered
+              .map(
+                (item) => `
+              <tr>
+                <td>
+                  <div class="school-cell-title">
+                    <input type="checkbox" class="row-select-cb screen-only" data-nr-uni-id="${item.uni.id}" ${uiState.noReactionCheckedIds.has(Number(item.uni.id)) ? 'checked' : ''} aria-label="${escapeHtml(item.uni.name)}を選択">
+                    ${item.uni.fav ? '<span class="fav-star">★</span>' : ''}${renderSchoolName(item.uni.name, item.uni.reportSlug)}
+                  </div>
+                  <div class="school-cell-meta">
+                    <span class="badge ${divBadgeClass(item.uni.division)}">${escapeHtml(item.uni.division)}</span>
+                    ${escapeHtml(item.uni.regionLabel)}
+                  </div>
+                </td>
+                <td style="white-space:nowrap">
+                  <strong>${escapeHtml(item.sentText)}</strong>
+                  <div class="school-cell-meta">${escapeHtml(item.sentStage)}</div>
+                </td>
+                <td style="white-space:nowrap">
+                  <span class="days-badge ${item.zeroReactionDays >= 3 ? 'warn' : ''}">${item.zeroReactionDays}日経過</span>
+                </td>
+                <td>${escapeHtml(item.targetCoaches)}</td>
+                <td>${escapeHtml(item.crmNote)}</td>
+              </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    const setMembership = (set, uid, add) => {
+      if (add) {
+        set.add(uid);
+        return set;
+      }
+      return new Set(Array.from(set).filter((x) => x !== uid));
+    };
+
+    document.getElementById('no-reaction-select-all')?.addEventListener('change', (e) => {
+      for (const item of filtered) {
+        uiState.noReactionCheckedIds = setMembership(uiState.noReactionCheckedIds, Number(item.uni.id), e.target.checked);
+      }
+      renderNoReactionTable(model);
+    });
+
+    wrap.querySelectorAll('input[data-nr-uni-id]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        uiState.noReactionCheckedIds = setMembership(uiState.noReactionCheckedIds, Number(cb.dataset.nrUniId), cb.checked);
+        if (uiState.noReactionCheckedOnly) renderNoReactionTable(model);
+        else {
+          const countEl = document.getElementById('no-reaction-checked-count');
+          if (countEl) countEl.textContent = String(uiState.noReactionCheckedIds.size);
+        }
+      });
+    });
+  }
+
+  function renderActivityLogTable(model) {
+    const wrap = document.getElementById('activity-log-table-wrap');
+    if (!wrap || !model) return;
+    const filtered = filterActivityLog(model.activityLog, {
+      query: uiState.activityLogSearch,
+      uniId: uiState.activityLogUniId,
+      role: uiState.activityLogRole,
+      action: uiState.activityLogAction,
+      checkedOnly: uiState.activityLogCheckedOnly,
+      checkedIds: uiState.activityLogCheckedIds,
+    });
+
+    const pill = document.getElementById('activity-log-count-pill');
+    if (pill) {
+      pill.textContent =
+        filtered.length === model.activityLog.length
+          ? `${model.activityLog.length}件`
+          : `${filtered.length} / ${model.activityLog.length}件`;
+    }
+    const info = document.getElementById('activity-log-count-info');
+    if (info) info.textContent = `表示中 ${filtered.length}件 / 全${model.activityLog.length}件`;
+    const checkedCountEl = document.getElementById('activity-log-checked-count');
+    if (checkedCountEl) checkedCountEl.textContent = String(uiState.activityLogCheckedIds.size);
+
+    if (!filtered.length) {
+      wrap.innerHTML = '<div class="empty-state">絞り込み条件に一致するアクティビティログはありません。</div>';
+      return;
+    }
+
+    const visibleUniIds = Array.from(new Set(filtered.map((ev) => Number(ev.uniId))));
+    const allVisibleChecked = visibleUniIds.length > 0 && visibleUniIds.every((uid) => uiState.activityLogCheckedIds.has(uid));
+
+    wrap.innerHTML = `
+      <div class="table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>日時 (JST)</th>
+              <th>
+                <input id="activity-log-select-all" type="checkbox" class="row-select-cb screen-only" ${allVisibleChecked ? 'checked' : ''} title="表示中の大学をすべて選択/解除">
+                大学名・区分
+              </th>
+              <th>HC / AC</th>
+              <th>アクション種別</th>
+              <th>詳細内容（現地時刻・経過など）</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered
+              .map(
+                (ev) => `
+              <tr class="${ev.isBot ? 'bot-row' : ''}">
+                <td style="white-space:nowrap">${escapeHtml(formatJstShort(ev.tsMs))}</td>
+                <td>
+                  <input type="checkbox" class="row-select-cb screen-only" data-log-uni-id="${ev.uniId}" ${uiState.activityLogCheckedIds.has(Number(ev.uniId)) ? 'checked' : ''} aria-label="${escapeHtml(ev.universityName)}を選択">
+                  <span class="school-cell-title">${ev.fav ? '<span class="fav-star">★</span>' : ''}${renderSchoolName(ev.universityName, ev.reportSlug)}</span>
+                  <span class="badge ${divBadgeClass(ev.division)}">${escapeHtml(ev.division)}</span>
+                </td>
+                <td style="white-space:nowrap">
+                  <span class="role-badge role-${escapeHtml(ev.actorRoleType || 'other')}">${escapeHtml(ev.actorRole || 'Coach')}</span>
+                  ${ev.actorCoachNames ? `<div class="school-cell-meta">${escapeHtml(ev.actorCoachNames)}</div>` : ''}
+                </td>
+                <td>
+                  ${
+                    ev.isBot
+                      ? `<span class="bot-badge">🤖 機械的開封 (${escapeHtml(ev.label)})</span>`
+                      : `<strong>${escapeHtml(ev.label)}</strong>`
+                  }
+                </td>
+                <td>
+                  ${escapeHtml(ev.detail)}
+                  ${ev.botReason ? ` · ${escapeHtml(ev.botReason)}` : ''}
+                  ${ev.localTime ? ` · 現地 ${escapeHtml(ev.localTime.label)}${ev.localTime.isLateNight ? '（深夜帯）' : ''}` : ''}
+                  ${Number.isFinite(ev.sentMs) ? ` · 送信後 ${escapeHtml(formatElapsedShort(ev.tsMs - ev.sentMs))}` : ''}
+                </td>
+              </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    const setLogMembership = (set, uid, add) => {
+      if (add) {
+        set.add(uid);
+        return set;
+      }
+      return new Set(Array.from(set).filter((x) => x !== uid));
+    };
+
+    document.getElementById('activity-log-select-all')?.addEventListener('change', (e) => {
+      for (const uid of visibleUniIds) {
+        uiState.activityLogCheckedIds = setLogMembership(uiState.activityLogCheckedIds, uid, e.target.checked);
+      }
+      renderActivityLogTable(model);
+    });
+
+    wrap.querySelectorAll('input[data-log-uni-id]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        uiState.activityLogCheckedIds = setLogMembership(uiState.activityLogCheckedIds, Number(cb.dataset.logUniId), cb.checked);
+        // Sync all rows of the same university and update checked count
+        renderActivityLogTable(model);
+      });
+    });
   }
 
   function wireEvents(strongLineText, repliedLineText) {
@@ -1962,6 +2256,86 @@
     });
     document.getElementById('print-pdf-btn')?.addEventListener('click', () => {
       window.print();
+    });
+
+    // Section 5 (No-reaction) filters
+    document.getElementById('no-reaction-search')?.addEventListener('input', (e) => {
+      uiState.noReactionSearch = e.target.value;
+      renderNoReactionTable(lastModel);
+    });
+    document.getElementById('no-reaction-uni')?.addEventListener('change', (e) => {
+      uiState.noReactionUniId = e.target.value;
+      renderNoReactionTable(lastModel);
+    });
+    document.getElementById('no-reaction-stage')?.addEventListener('change', (e) => {
+      uiState.noReactionStage = e.target.value;
+      renderNoReactionTable(lastModel);
+    });
+    document.getElementById('no-reaction-min-days')?.addEventListener('change', (e) => {
+      uiState.noReactionMinDays = Number(e.target.value || 0);
+      renderNoReactionTable(lastModel);
+    });
+    document.getElementById('no-reaction-checked-only')?.addEventListener('change', (e) => {
+      uiState.noReactionCheckedOnly = e.target.checked;
+      renderNoReactionTable(lastModel);
+    });
+    document.getElementById('no-reaction-clear')?.addEventListener('click', () => {
+      uiState.noReactionSearch = '';
+      uiState.noReactionUniId = 'all';
+      uiState.noReactionStage = 'all';
+      uiState.noReactionMinDays = 0;
+      uiState.noReactionCheckedOnly = false;
+      const searchEl = document.getElementById('no-reaction-search');
+      if (searchEl) searchEl.value = '';
+      const uniEl = document.getElementById('no-reaction-uni');
+      if (uniEl) uniEl.value = 'all';
+      const stEl = document.getElementById('no-reaction-stage');
+      if (stEl) stEl.value = 'all';
+      const mdEl = document.getElementById('no-reaction-min-days');
+      if (mdEl) mdEl.value = '0';
+      const coEl = document.getElementById('no-reaction-checked-only');
+      if (coEl) coEl.checked = false;
+      renderNoReactionTable(lastModel);
+    });
+
+    // Section 4 (Activity log) filters
+    document.getElementById('activity-log-search')?.addEventListener('input', (e) => {
+      uiState.activityLogSearch = e.target.value;
+      renderActivityLogTable(lastModel);
+    });
+    document.getElementById('activity-log-uni')?.addEventListener('change', (e) => {
+      uiState.activityLogUniId = e.target.value;
+      renderActivityLogTable(lastModel);
+    });
+    document.getElementById('activity-log-role')?.addEventListener('change', (e) => {
+      uiState.activityLogRole = e.target.value;
+      renderActivityLogTable(lastModel);
+    });
+    document.getElementById('activity-log-action')?.addEventListener('change', (e) => {
+      uiState.activityLogAction = e.target.value;
+      renderActivityLogTable(lastModel);
+    });
+    document.getElementById('activity-log-checked-only')?.addEventListener('change', (e) => {
+      uiState.activityLogCheckedOnly = e.target.checked;
+      renderActivityLogTable(lastModel);
+    });
+    document.getElementById('activity-log-clear')?.addEventListener('click', () => {
+      uiState.activityLogSearch = '';
+      uiState.activityLogUniId = 'all';
+      uiState.activityLogRole = 'all';
+      uiState.activityLogAction = 'all';
+      uiState.activityLogCheckedOnly = false;
+      const searchEl = document.getElementById('activity-log-search');
+      if (searchEl) searchEl.value = '';
+      const uniEl = document.getElementById('activity-log-uni');
+      if (uniEl) uniEl.value = 'all';
+      const roleEl = document.getElementById('activity-log-role');
+      if (roleEl) roleEl.value = 'all';
+      const actEl = document.getElementById('activity-log-action');
+      if (actEl) actEl.value = 'all';
+      const coEl = document.getElementById('activity-log-checked-only');
+      if (coEl) coEl.checked = false;
+      renderActivityLogTable(lastModel);
     });
   }
 
