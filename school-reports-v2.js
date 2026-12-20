@@ -536,6 +536,10 @@
       stadium_caption: cleanText(v22.visuals?.stadium_caption || legacyVis.stadium_caption || ''),
       weight_room_photo: safeImgSrc(v22.visuals?.weight_room_photo || legacyVis.weight_room_photo || ''),
       weight_room_caption: cleanText(v22.visuals?.weight_room_caption || legacyVis.weight_room_caption || ''),
+      dorm_photo: safeImgSrc(v22.visuals?.dorm_photo || ''),
+      dorm_caption: cleanText(v22.visuals?.dorm_caption || ''),
+      dorm_floorplan_photo: safeImgSrc(v22.visuals?.dorm_floorplan_photo || ''),
+      dorm_floorplan_caption: cleanText(v22.visuals?.dorm_floorplan_caption || ''),
       map_svg: v22.visuals?.map_svg || legacyVis.map_svg || '',
       map_label: cleanText(v22.visuals?.map_label || legacyVis.map_label || '')
     };
@@ -766,6 +770,18 @@
       }
     ]);
 
+    // 02 Dorm visuals (optional; shown only when populated)
+    const dormCards = [];
+    if (d.visuals.dorm_photo) {
+      dormCards.push(`<figure class="v22-photo-card v22-dorm-card" data-photo-role="dorm"><img class="v22-photo-img" src="${esc(d.visuals.dorm_photo)}" alt="${esc(d.visuals.dorm_caption || '編入生向け学生寮')}" referrerpolicy="no-referrer"><figcaption>${esc(d.visuals.dorm_caption || '編入生向け学生寮')}</figcaption></figure>`);
+    }
+    if (d.visuals.dorm_floorplan_photo) {
+      dormCards.push(`<figure class="v22-photo-card v22-dorm-card is-floorplan" data-photo-role="dorm-floorplan"><img class="v22-photo-img" src="${esc(d.visuals.dorm_floorplan_photo)}" alt="${esc(d.visuals.dorm_floorplan_caption || '部屋レイアウト・間取り')}" referrerpolicy="no-referrer"><figcaption>${esc(d.visuals.dorm_floorplan_caption || '部屋レイアウト・間取り')}</figcaption></figure>`);
+    }
+    const dormVisualsHtml = dormCards.length
+      ? `<div class="v22-dorm-visuals${dormCards.length === 1 ? ' is-single' : ''}">${dormCards.join('')}</div>`
+      : '';
+
     // 03 Costs
     const costRowsHtml = d.costs.items.map(it =>
       `<tr><th scope="row">${esc(it.label)}</th><td>${esc(it.display)}</td></tr>`
@@ -892,6 +908,7 @@
       <section class="v22-sec v22-sec-02">
         <h3><span class="v22-num">02</span> 寮と暮らし｜街・住居・アクセス</h3>
         <table class="v22-table">${colGroupHtml}<tbody>${sec02Rows}</tbody></table>
+        ${dormVisualsHtml}
       </section>
       <section class="v22-sec v22-sec-03">
         <h3><span class="v22-num">03</span> 費用｜年間総額・学費・寮費・保険</h3>
