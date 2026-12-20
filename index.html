@@ -2429,7 +2429,7 @@ input[type="checkbox"]{-webkit-appearance:auto;appearance:auto;accent-color:#1d4
         <nav class="app-policy-links" aria-label="アプリ情報"><a href="about.html">アプリについて</a><a href="privacy.html">プライバシーポリシー</a><a href="terms.html">利用規約</a></nav>
     </div>
 </div>
-<header><div><h1 id="dashboard-title">Akihiro Fujikawa - Transfer Dashboard v4.3</h1><div id="player-info" class="player-info">Sophomore | 170cm/68kg | Harcum College (NJCAA D1) | GPA: 3.29 | NCAA ID: 2506636413</div></div><div class="header-account">
+<header><div><h1 id="dashboard-title">Akihiro Fujikawa - Transfer Dashboard v4.3</h1><div id="player-info" class="player-info">Sophomore | 170cm/68kg | Harcum College (NJCAA D1) | GPA: 3.28 | NCAA ID: 2506636413</div></div><div class="header-account">
   <a class="logout-btn" href="reaction-report.html" style="text-decoration:none;white-space:nowrap" aria-label="反応分析レポートを開く">📊 反応分析レポート</a>
 
   <details class="header-settings">
@@ -2447,7 +2447,7 @@ input[type="checkbox"]{-webkit-appearance:auto;appearance:auto;accent-color:#1d4
   <button class="recruiting-nav-btn active" type="button" data-area="schools" onclick="switchRecruitingArea('schools')"><span class="nav-label-long">候補校</span><span class="nav-label-short">候補校</span><span id="nav-count-schools" class="recruiting-nav-count">0</span></button>
   <button class="recruiting-nav-btn" type="button" data-area="activity" onclick="switchRecruitingArea('activity')"><span class="nav-label-long">活動状況・送信準備</span><span class="nav-label-short">活動・送信準備</span></button>
   <button class="recruiting-nav-btn" type="button" data-area="correspondence" onclick="switchRecruitingArea('correspondence')"><span>返信・個別対応</span></button>
-  <a class="recruiting-nav-btn" href="school-reports.html?v=20261027-print2" style="display:flex;align-items:center;justify-content:center;text-decoration:none" aria-label="学校評価シートを開く"><span class="nav-label-long">学校評価シート</span><span class="nav-label-short">評価シート</span></a>
+  <a class="recruiting-nav-btn" href="school-reports.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none" aria-label="学校評価シートを開く"><span class="nav-label-long">学校評価シート</span><span class="nav-label-short">評価シート</span></a>
 </nav>
 <nav id="correspondence-nav" class="correspondence-nav" aria-label="返信・個別対応の表示" hidden>
   <button type="button" data-correspondence-area="active" aria-pressed="false" onclick="switchRecruitingArea('active')">返信対応 <span id="nav-count-active" class="recruiting-nav-count">0</span></button>
@@ -3859,7 +3859,7 @@ async function sendGmailMessage(){
 const SUPABASE_URL=window.RecruitingSupabaseConfig?.url||'';
 const SUPABASE_KEY=window.RecruitingSupabaseConfig?.anonKey||'';
 let supabaseClient=null;
-if(window.supabase&&typeof window.supabase.createClient==='function'){supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}
+if(window.supabase&&typeof window.supabase.createClient==='function'&&SUPABASE_URL&&SUPABASE_KEY){supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}
 const TEST_UNIVERSITY_ID_MIN=900;
 const TEST_UNIVERSITY_ID_MAX=999;
 let testMode=false;
@@ -3971,7 +3971,7 @@ const fallbackUniversities=[
     "facility": "https://ucsdtritons.com/facilities",
     "roster": "https://ucsdtritons.com/sports/mens-soccer/roster",
     "ig": "https://www.instagram.com/ucsdmsoc/",
-    "desc": "スマートなポゼッションスタイル。高いGPA(3.29)と戦術眼が非常にフィット。",
+    "desc": "スマートなポゼッションスタイル。高いGPA(3.28)と戦術眼が非常にフィット。",
     "ig_verified": true,
     "staff_status": "verified",
     "staff_status_label": "✓ Official/current contact verified"
@@ -4391,7 +4391,7 @@ const fallbackUniversities=[
     "facility": "https://gozags.com/facilities",
     "roster": "https://gozags.com/sports/mens-soccer/roster",
     "ig": "https://www.instagram.com/zagmsoccer/",
-    "desc": "文武両道を重視する名門私立。GPA 3.29の学術データが強い武器になる。",
+    "desc": "文武両道を重視する名門私立。GPA 3.28の学術データが強い武器になる。",
     "ig_verified": false,
     "staff_status": "verified",
     "staff_status_label": "✓ Official/current contact verified"
@@ -4531,7 +4531,7 @@ const fallbackUniversities=[
     "facility": "https://sokaathletics.com/facilities",
     "roster": "https://sokaathletics.com/sports/mens-soccer/roster",
     "ig": "https://www.instagram.com/sokamsoccer/",
-    "desc": "アリソ・ビエホ位置。手厚い奨学金制度を持ち、GPA 3.29で学術給付金を最大化可能。",
+    "desc": "アリソ・ビエホ位置。手厚い奨学金制度を持ち、GPA 3.28で学術給付金を最大化可能。",
     "ig_verified": false,
     "staff_status": "verified",
     "staff_status_label": "✓ Official/current contact verified"
@@ -4771,7 +4771,7 @@ const fallbackUniversities=[
     "facility": "https://rollinsanchor.com/facilities",
     "roster": "https://rollinsanchor.com/sports/mens-soccer/roster",
     "ig": "https://www.instagram.com/rollinsmsoccer/",
-    "desc": "超名門私立D2。高GPA(3.29)を活かして学術＆運動のダブル奨学金を獲得可能。",
+    "desc": "超名門私立D2。高GPA(3.28)を活かして学術＆運動のダブル奨学金を獲得可能。",
     "ig_verified": false,
     "staff_status": "verified",
     "staff_status_label": "✓ Official/current contact verified"
@@ -7253,11 +7253,15 @@ function schoolReportFrameLoaded(frame){
 
 async function loadSchoolReportLinks(){
  try{
-  const {data,error}=await supabaseClient.from('recruiting_school_reports').select('university_id,slug,v22_costs:report->v22->costs').eq('owner_user_id',DASHBOARD_OWNER_ID);
-  if(error)throw error;
+  let result=await supabaseClient.from('recruiting_school_reports').select('university_id,slug,v22_costs:report->v22->costs').eq('owner_user_id',DASHBOARD_OWNER_ID);
+  if(result.error){
+   console.warn('School report live costs unavailable; retrying slugs only:',result.error);
+   result=await supabaseClient.from('recruiting_school_reports').select('university_id,slug').eq('owner_user_id',DASHBOARD_OWNER_ID);
+  }
+  if(result.error)throw result.error;
   schoolReportSlugs.clear();
   schoolReportLiveCosts.clear();
-  (data||[]).forEach(r=>{
+  (result.data||[]).forEach(r=>{
    const id=Number(r.university_id);
    if(r.slug)schoolReportSlugs.set(id,r.slug);
    const live=parseReportV22Cost(r.v22_costs);
@@ -7347,12 +7351,13 @@ const colorMap={
  tx:'#d69e2e',
  east:'#0f766e',
  midwest:'#718096',
+ other_public:'#b83280',
  test:'#64748b'
 };
 let map=null,markers=[];let showFavOnly=false;let currentView='list';
 const DASHBOARD_OWNER_ID='47e7c1a9-a806-4f65-b5ed-2b9b124ef337';
 const PLAYER_MASTER_ID='akihiro-fujikawa';
-const CURRENT_PLAYER={name:'Akihiro Fujikawa',school:'Harcum College',division:'NJCAA D1',classYear:'Sophomore',jersey:'#14',primary:'Wide Defender / Fullback',secondary:'LM / LW',gpa:'3.29',height:'170 cm',weight:'68 kg',foot:'Right-footed',stats:'7 GP · 1G · 1A',season:'2025-26',academic:'General Studies',transferableCredits:'Update Pending',expectedTransfer:'Fall 2027',eligibility:'Update Pending',ncaaId:'2506636413',email:'fujiakihiro8@gmail.com',phone:'+1 610-529-3326',instagram:'a93914',highlightVideo1:'kG2G7fUz1SI',highlightVideo2:'mDg81hUIL8k',playerMasterUpdatedAt:null};
+const CURRENT_PLAYER={name:'Akihiro Fujikawa',school:'Harcum College',division:'NJCAA D1',classYear:'Sophomore',jersey:'#14',primary:'Wide Defender / Fullback',secondary:'LM / LW',gpa:'3.28',height:'170 cm',weight:'68 kg',foot:'Right-footed',stats:'7 GP · 1G · 1A',season:'2025-26',academic:'General Studies',transferableCredits:'Update Pending',expectedTransfer:'Fall 2027',eligibility:'Update Pending',ncaaId:'2506636413',email:'fujiakihiro8@gmail.com',phone:'+1 610-529-3326',instagram:'a93914',highlightVideo1:'kG2G7fUz1SI',highlightVideo2:'mDg81hUIL8k',playerMasterUpdatedAt:null};
 const SYNC_STATE={player:{status:'checking',updatedAt:null},recruiting:{status:'checking',updatedAt:null},operation:''};
 let dashboardStarted=false;
 let authInitialized=false;

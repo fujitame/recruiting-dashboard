@@ -1247,7 +1247,7 @@
   // Browser UI Controller
   if (typeof document === 'undefined') return;
   const fixtureMode = !document.getElementById('gate') && Boolean(root.REACTION_REPORT_FIXTURE_DATA);
-  if (!fixtureMode && !root.supabase) return;
+  if (!fixtureMode && (!root.supabase || !SUPABASE_URL || !SUPABASE_KEY)) return;
 
   const client = fixtureMode ? null : root.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const appEl = document.getElementById('report-app');

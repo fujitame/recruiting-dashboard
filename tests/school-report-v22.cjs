@@ -203,7 +203,7 @@ for (const page of ['school-report.html', 'school-reports.html']) {
   const src = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
   assert.ok(src.includes('qr-svg.js'), `${page} loads qr-svg.js`);
   assert.ok(src.includes('school-reports-v2.js'), `${page} loads school-reports-v2.js`);
-  assert.ok(src.includes('school-reports.js?v=20261220-cleanup'), `${page} uses updated cleanup cache-bust`);
+  assert.ok(src.includes('school-reports.js?v=20261221-1'), `${page} uses updated cleanup cache-bust`);
 }
 
 // 4. Verify school-reports.js only treats a school as closed when ALL contact rows are closed/not_a_fit

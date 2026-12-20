@@ -1,6 +1,6 @@
 
 const supabaseCfg=window.RecruitingSupabaseConfig||{};
-const client=window.supabase?.createClient(supabaseCfg.url||'',supabaseCfg.anonKey||'');
+const client=(supabaseCfg.url&&supabaseCfg.anonKey)?window.supabase?.createClient(supabaseCfg.url,supabaseCfg.anonKey):null;
 const app=document.getElementById('report-app'),gate=document.getElementById('gate'),statusEl=document.getElementById('report-status');
 let epoch=0;
 function clearReports(){epoch++;app.replaceChildren();app.hidden=true;gate.hidden=false;statusEl.hidden=true;}
