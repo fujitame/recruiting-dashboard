@@ -1,5 +1,6 @@
 'use strict';
-const db=window.supabase.createClient('https://cjrabdfdtrufbpjmqddh.supabase.co','sb_publishable_u0hVckGZrWePM3j1BHDBsQ_YImzJ4D2');
+const supabaseCfg=window.RecruitingSupabaseConfig||{};
+const db=window.supabase.createClient(supabaseCfg.url||'',supabaseCfg.anonKey||'');
 if(window.parent!==window){document.querySelectorAll('a[href^="index.html"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();window.parent.switchRecruitingArea(a.href.includes('area=active')?'active':'schools');}));}
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PROGRESS=window.RecruitingStatus.campaignLabels;

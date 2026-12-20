@@ -1,4 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),{stripTypeScriptTypes}=require('node:module');
+const httpHelper=fs.readFileSync('supabase/functions/_shared/recruiting-gmail-http.ts','utf8').replace(/^export /gm,'');
 const source=fs.readFileSync('supabase/functions/recruiting-ai-reply-draft/index.ts','utf8').replace(/^import .*;\n/gm,'').replace('export default','globalThis.endpoint=');
 async function run(mode='draft',options={}){
  let prompt='',schema,queries=[],writes=0;
@@ -6,7 +7,7 @@ async function run(mode='draft',options={}){
  const db={from:table=>{const q={select:()=>q,eq:(key,value)=>{queries.push([table,key,value]);return q;},in:()=>q,order:()=>q,limit:async()=>({data:[{event_type:options.sent?'reply_sent':'reply_received',gmail_message_id:'<source@example.com>',note:'Email received'}],error:null}),maybeSingle:async()=>({data:table==='recruiting_contacts'?(options.missing?null:contact):{highlight_video_1_id:'kG2G7fUz1SI'},error:null}),update:()=>{writes++;throw Error('Must not write');},insert:()=>{writes++;throw Error('Must not write');}};return q;},rpc:async()=>({data:[],error:null})};
  const result={subject:'Re: Recruiting',body:'Dear Coach Smith,\n\nI would like to confirm the budget.\n\nBest,\nAkihiro',body_ja:'Smithコーチ\n\n予算を確認したいです。\n\n暁廣',subject_ja:'Re: リクルーティング',analysis_ja:{summary_ja:'予算と成績表の依頼',confirmed_facts_ja:['予算を尋ねた'],interpretation_ja:'条件を確認している可能性',uncertainties_ja:['募集枠は未確認'],recommended_actions_ja:['予算を回答']},rationale_ja:'質問に回答します。',requested_items:['Budget','Transcript'],research_used:[],stage_suggestion:{stage:'none',confidence:'none',reason_ja:'',evidence:''}};
  const c={Response,URLSearchParams,AbortController,setTimeout,clearTimeout,console:{warn:()=>{},error:()=>{}},RECRUITING_ADVICE_STYLE:'Style',Deno:{env:{get:()=> 'stub'}},withSupabase:(_,handler)=>handler,fetch:async(url,args)=>{assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/interactions');const body=JSON.parse(args.body);prompt=body.input;schema=body.response_format.schema;return Response.json({output_text:JSON.stringify(options.noTranslation?{...result,body_ja:''}:result)});}};
- vm.createContext(c);vm.runInContext(stripTypeScriptTypes(source),c);
+ vm.createContext(c);vm.runInContext(stripTypeScriptTypes(httpHelper+'\n'+source),c);
  const r=await c.endpoint.fetch(new Request('https://fixture',{method:'POST',body:JSON.stringify({contact_id:'contact',university_id:1,coach_role:'head_coach',mode,user_direction:'予算は年間15000ドルの希望。映像評価も聞きたい。',analysis_ja:'Prior analysis',draft_subject:'Re: Original',draft_body:'This is my edited email.',expected_coach_response:options.stale?'Older reply':contact.coach_response})}),{supabase:db,jwtClaims:{sub:'owner'}});
  return {status:r.status,result:await r.json(),prompt,schema,queries,writes};
 }

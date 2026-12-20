@@ -1,4 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),{stripTypeScriptTypes}=require('node:module');
+const httpHelper=fs.readFileSync('supabase/functions/_shared/recruiting-gmail-http.ts','utf8').replace(/^export /gm,'');
 const shared=fs.readFileSync('supabase/functions/_shared/followup-batch-gmail.ts','utf8');
 const builder=shared.slice(shared.indexOf('function decodeBase64Url')).replace(/^export /gm,'');
 const policy=fs.readFileSync('supabase/functions/_shared/recruiting-reply-policy.js','utf8').replace(/^export /gm,'');
@@ -14,7 +15,7 @@ async function run(options={}){
   if(url.includes('/messages/sent?')){const mime=Buffer.from(sent.at(-1).raw,'base64url').toString('utf8'),body=sentPlain(mime);return Response.json({id:'sent',payload:{headers:options.cc?[{name:'Cc',value:options.badCc?'unexpected@example.com':[...new Set((Array.isArray(options.cc)?options.cc:options.cc.split(/[,;]/)).map(v=>v.trim().toLowerCase()).filter(v=>v&&v!=='coach@example.com'))].join(', ')}]:[],mimeType:'text/plain',body:{data:Buffer.from(options.missingBody?'':body).toString('base64url')}}});}
   return Response.json({messages:[{internalDate:'1',payload:{headers:[{name:'Subject',value:'2027 Recruiting'},{name:'From',value:options.otherSender?'other@example.com':'coach@example.com'},{name:'Message-ID',value:'<coach@example.com>'},{name:'References',value:'<older@example.com>'}]}}]});
  }};
- vm.createContext(c);vm.runInContext(stripTypeScriptTypes(policy+'\n'+builder+'\n'+endpoint),c);
+ vm.createContext(c);vm.runInContext(stripTypeScriptTypes(httpHelper+'\n'+policy+'\n'+builder+'\n'+endpoint),c);
  const body=options.empty?' ':'Thank you Coach,\n\n日本語 ⚽\n\nBest,\nAkihiro';
  const response=await c.endpoint.fetch(new Request('https://fixture',{method:'POST',body:JSON.stringify({contact_id:'contact',subject:'Reply 日本語',body,action:options.action,cc:options.cc,reply_message_id:options.replyId})}),{supabase:db,jwtClaims:{sub:"owner"}});
  return {response:await response.json(),status:response.status,sent,labels,body};

@@ -1,14 +1,15 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert'),{stripTypeScriptTypes}=require('node:module');
 (async()=>{
+const httpHelper=stripTypeScriptTypes(fs.readFileSync('supabase/functions/_shared/recruiting-gmail-http.ts','utf8')).replace(/^export /gm,'');
 const helper=fs.readFileSync('supabase/functions/_shared/campaign-reply-attribution.js','utf8').replaceAll('export function','function');
 const source=stripTypeScriptTypes(fs.readFileSync('supabase/functions/recruiting-gmail-replies/index.ts','utf8')).replace(/import[\s\S]*?from\s+['"][^'"]+['"];?/g,'');
-new vm.Script(source);
+new vm.Script(httpHelper+source);
 const hdr=(id,from='me@example.com')=>({id,payload:{headers:[{name:'From',value:from},{name:'Message-ID',value:`<${id}@example.com>`}]}});
 let parentReply={id:'reply',internalDate:2000,payload:{headers:[{name:'In-Reply-To',value:'<new@example.com>'}]}};
 const thread={messages:[hdr('old'),hdr('new'),hdr('not-us','coach@example.edu')]};
 let saved=[],state=null,links=[{campaign_id:'campaign'}],tracks=[{id:'tracking'}],threadReads=0;
 const client={from(table){const q={select(){return this},eq(){return this},in(){return this},maybeSingle(){return Promise.resolve({data:state})},upsert(p){saved.push(p);return Promise.resolve({error:null})},then(resolve,reject){return Promise.resolve({data:table==='recruiting_email_tracking'?tracks:table==='recruiting_campaign_messages'?links:[]}).then(resolve,reject)}};return q}};
-const ctx={console:{error(){},warn(){}},TextDecoder,Uint8Array,URLSearchParams,Response,Date,createClient:()=>client,Deno:{env:{get:n=>n==='GMAIL_ACCOUNT'?'me@example.com':'fixture'},serve(){}},fetch:async()=>{threadReads++;return {ok:true,json:async()=>thread}}};vm.createContext(ctx);vm.runInContext(helper+source,ctx);
+const ctx={console:{error(){},warn(){}},TextDecoder,Uint8Array,URLSearchParams,Response,Date,createClient:()=>client,Deno:{env:{get:n=>n==='GMAIL_ACCOUNT'?'me@example.com':'fixture'},serve(){}},fetch:async()=>{threadReads++;return {ok:true,json:async()=>thread}}};vm.createContext(ctx);vm.runInContext(httpHelper+helper+source,ctx);
 ctx.reply=parentReply;ctx.thread=thread;assert.equal(vm.runInContext("directOutboundParent(reply,thread,'me@example.com')",ctx),'new');
 ctx.jobs=[{owner_user_id:'owner',university_id:1,gmail_thread_id:'thread',sent_at:new Date(1000).toISOString(),campaign_id:'campaign'}];ctx.contact={owner_user_id:'owner',university_id:1};
 const run=()=>vm.runInContext("attributeCampaignReply(reply,'thread',contact,jobs,'test-token')",ctx);

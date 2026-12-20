@@ -1,4 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),{stripTypeScriptTypes}=require('node:module');
+const httpHelper=fs.readFileSync('supabase/functions/_shared/recruiting-gmail-http.ts','utf8').replace(/^export /gm,'');
 const shared=fs.readFileSync('supabase/functions/_shared/followup-batch-gmail.ts','utf8');
 const helpers=shared.slice(shared.indexOf('function decodeBase64Url')).replace(/^export /gm,'');
 const source=fs.readFileSync('supabase/functions/recruiting-gmail-initial-send/index.ts','utf8').replace(/^import[\s\S]*?;\n/gm,'').replace('export default','globalThis.endpoint =');
@@ -13,7 +14,7 @@ async function run(options={}){
   const mime=Buffer.from(sends[0].raw,'base64url').toString('utf8'),body=sentPlain(mime);
   return Response.json({id:'sent',payload:{mimeType:'text/plain',body:{data:Buffer.from(options.missingBody?'':body).toString('base64url')}}});
  }};
- vm.createContext(c);vm.runInContext(stripTypeScriptTypes(helpers+'\n'+source),c);
+ vm.createContext(c);vm.runInContext(stripTypeScriptTypes(httpHelper+'\n'+helpers+'\n'+source),c);
  const body=options.empty?' ':'Dear Coach,\n\nMy profile.\nUTF-8確認 ⚽\n\nAkihiro';
  const r=await c.endpoint.fetch(new Request('https://fixture',{method:'POST',body:JSON.stringify({contact_id:'contact',subject:'Initial 日本語',body})}),{supabase:db});
  return {response:await r.json(),status:r.status,sends,writes,body};

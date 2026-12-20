@@ -1,3 +1,4 @@
+import { jsonResponse, safeText } from "../_shared/recruiting-gmail-http.ts";
 import { RECRUITING_ADVICE_STYLE } from "../_shared/recruiting-advice-style.ts";
 import { withSupabase } from "npm:@supabase/server@1";
 
@@ -8,19 +9,7 @@ if (!GEMINI_API_KEY) {
 }
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "access-control-allow-origin": "*",
-      "access-control-allow-headers":
-        "authorization, x-client-info, apikey, content-type",
-    },
-  });
-}
-
-function safeText(value: unknown, max = 6000) {
-  return String(value ?? "").trim().slice(0, max);
+  return jsonResponse(body, status);
 }
 
 export default {

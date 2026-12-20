@@ -1,3 +1,4 @@
+import { jsonResponse, header, emailAddress, refreshGoogleAccessToken, gmailGet } from "../_shared/recruiting-gmail-http.ts";
 import {recordMessageActivity} from '../_shared/recruiting-message-activity.ts';
 import { directOutboundParent, liveReplyStateLabel } from '../_shared/campaign-reply-attribution.js';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -100,17 +101,7 @@ const CORS_HEADERS = {
 };
 
 function json(body: unknown, status = 200) {
-  return new Response(
-    JSON.stringify(body),
-    {
-      status,
-      headers: {
-        "content-type":
-          "application/json; charset=utf-8",
-        ...CORS_HEADERS,
-      },
-    },
-  );
+  return jsonResponse(body, status, CORS_HEADERS);
 }
 
 function decodeBase64Url(value: string): string {
@@ -137,33 +128,7 @@ function decodeBase64Url(value: string): string {
   }
 }
 
-function header(
-  headers: any[] | undefined,
-  name: string,
-): string {
-  return (
-    headers?.find(
-      h =>
-        String(h.name || "")
-          .toLowerCase() ===
-        name.toLowerCase(),
-    )?.value ?? ""
-  );
-}
 
-function emailAddress(value: string): string {
-  const match =
-    String(value || "")
-      .match(/<([^>]+)>/);
-
-  return (
-    match?.[1] ??
-    value ??
-    ""
-  )
-    .trim()
-    .toLowerCase();
-}
 
 function collectText(part: any): string {
   if (!part) return "";
@@ -456,79 +421,12 @@ function classifyInterest(
   };
 }
 
-async function getGmailAccessToken():
-  Promise<string> {
-
-  const body =
-    new URLSearchParams({
-      client_id:
-        GOOGLE_CLIENT_ID!,
-      client_secret:
-        GOOGLE_CLIENT_SECRET!,
-      refresh_token:
-        GOOGLE_REFRESH_TOKEN!,
-      grant_type:
-        "refresh_token",
-    });
-
-  const response =
-    await fetch(
-      "https://oauth2.googleapis.com/token",
-      {
-        method: "POST",
-        headers: {
-          "content-type":
-            "application/x-www-form-urlencoded",
-        },
-        body,
-      },
-    );
-
-  const data =
-    await response.json();
-
-  if (
-    !response.ok ||
-    !data.access_token
-  ) {
-    throw new Error(
-      data.error_description ||
-      data.error ||
-      "Unable to refresh Google access token.",
-    );
-  }
-
-  return data.access_token;
-}
-
-async function gmailGet(
-  path: string,
-  token: string,
-) {
-  const response =
-    await fetch(
-      "https://gmail.googleapis.com/gmail/v1/users/me/" +
-        path,
-      {
-        headers: {
-          Authorization:
-            "Bearer " + token,
-        },
-      },
-    );
-
-  const data =
-    await response.json();
-
-  if (!response.ok) {
-    throw new Error(
-      data.error?.message ||
-      `Gmail API error: ${response.status}`,
-    );
-  }
-
-  return data;
-}
+const getGmailAccessToken = (): Promise<string> =>
+  refreshGoogleAccessToken({
+    clientId: GOOGLE_CLIENT_ID!,
+    clientSecret: GOOGLE_CLIENT_SECRET!,
+    refreshToken: GOOGLE_REFRESH_TOKEN!,
+  });
 
 async function listRecentInboundMessages(
   token: string,

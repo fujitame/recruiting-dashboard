@@ -1,8 +1,9 @@
 'use strict';
 
 (function (root) {
-  const SUPABASE_URL = 'https://cjrabdfdtrufbpjmqddh.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_u0hVckGZrWePM3j1BHDBsQ_YImzJ4D2';
+  const supabaseCfg = root.RecruitingSupabaseConfig || {};
+  const SUPABASE_URL = supabaseCfg.url || '';
+  const SUPABASE_KEY = supabaseCfg.anonKey || '';
   const BOT_WINDOW_MS = 60 * 1000;
   const REVISIT_GAP_MS = 30 * 60 * 1000;
   const DAY_MS = 24 * 60 * 60 * 1000;

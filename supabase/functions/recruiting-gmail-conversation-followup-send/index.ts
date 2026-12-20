@@ -1,3 +1,4 @@
+import { jsonResponse, header, refreshGoogleAccessToken, gmailGet } from "../_shared/recruiting-gmail-http.ts";
 import {recordMessageActivity} from '../_shared/recruiting-message-activity.ts';
 import { sendTrackedFollowUp } from "../_shared/recruiting-email-tracking.ts";
 import { withSupabase } from "npm:@supabase/server@1";
@@ -20,77 +21,15 @@ if (
 }
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json",
-      "access-control-allow-origin": "*",
-      "access-control-allow-headers":
-        "authorization, x-client-info, apikey, content-type",
-    },
+  return jsonResponse(body, status);
+}
+
+const googleAccessToken = () =>
+  refreshGoogleAccessToken({
+    clientId: GOOGLE_CLIENT_ID!,
+    clientSecret: GOOGLE_CLIENT_SECRET!,
+    refreshToken: GOOGLE_REFRESH_TOKEN!,
   });
-}
-
-function header(headers: any[], name: string) {
-  return (
-    headers?.find(
-      (h: any) =>
-        String(h.name || "").toLowerCase() === name.toLowerCase(),
-    )?.value || ""
-  );
-}
-
-async function googleAccessToken() {
-  const response = await fetch(
-    "https://oauth2.googleapis.com/token",
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        client_id: GOOGLE_CLIENT_ID!,
-        client_secret: GOOGLE_CLIENT_SECRET!,
-        refresh_token: GOOGLE_REFRESH_TOKEN!,
-        grant_type: "refresh_token",
-      }),
-    },
-  );
-
-  const data = await response.json();
-
-  if (!response.ok || !data.access_token) {
-    throw new Error(
-      data.error_description ||
-        data.error ||
-        "Google OAuth refresh failed",
-    );
-  }
-
-  return data.access_token as string;
-}
-
-async function gmailGet(path: string, token: string) {
-  const response = await fetch(
-    "https://gmail.googleapis.com/gmail/v1/users/me/" + path,
-    {
-      headers: {
-        Authorization: "Bearer " + token,
-      },
-    },
-  );
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(
-      data.error?.message ||
-        `Gmail API error: ${response.status}`,
-    );
-  }
-
-  return data;
-}
 
 
 

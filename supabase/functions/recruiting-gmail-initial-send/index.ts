@@ -1,3 +1,4 @@
+import { jsonResponse, refreshGoogleAccessToken } from "../_shared/recruiting-gmail-http.ts";
 import { prepareEmailTracking, recordEmailTrackingResult } from "../_shared/recruiting-email-tracking.ts";
 import { withSupabase } from "npm:@supabase/server@1";
 import { buildReplyRaw, verifyGmailSentBody } from "../_shared/followup-batch-gmail.ts";
@@ -22,46 +23,15 @@ if (
 }
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json",
-      "access-control-allow-origin": "*",
-      "access-control-allow-headers":
-        "authorization, x-client-info, apikey, content-type",
-    },
+  return jsonResponse(body, status);
+}
+
+const googleAccessToken = () =>
+  refreshGoogleAccessToken({
+    clientId: GOOGLE_CLIENT_ID!,
+    clientSecret: GOOGLE_CLIENT_SECRET!,
+    refreshToken: GOOGLE_REFRESH_TOKEN!,
   });
-}
-
-async function googleAccessToken(): Promise<string> {
-  const response = await fetch(
-    "https://oauth2.googleapis.com/token",
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        client_id: GOOGLE_CLIENT_ID!,
-        client_secret: GOOGLE_CLIENT_SECRET!,
-        refresh_token: GOOGLE_REFRESH_TOKEN!,
-        grant_type: "refresh_token",
-      }),
-    },
-  );
-
-  const data = await response.json();
-
-  if (!response.ok || !data.access_token) {
-    throw new Error(
-      data.error_description ||
-        data.error ||
-        "Google OAuth refresh failed",
-    );
-  }
-
-  return data.access_token;
-}
 
 async function gmailSend(raw: string, token: string) {
   const response = await fetch(
