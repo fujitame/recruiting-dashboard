@@ -4,7 +4,7 @@ const c={Request,Response,URL,Uint8Array,atob,createClient:()=>db,RECRUITING_PRO
 vm.createContext(c);vm.runInContext(stripTypeScriptTypes(fs.readFileSync('supabase/functions/recruiting-email-events/index.ts','utf8').replace(/^import .*;\n/gm,'')),c);
 const base='https://fixture/?',token='a'.repeat(64),origin='https://fujitame.github.io';
 (async()=>{
- let r=await handler(new Request(base+'event=profile&t='+token));assert.equal(r.headers.get('location'),origin+'/profile/#rt='+token);
+ let r=await handler(new Request(base+'event=profile&t='+token));assert.equal(r.headers.get('location'),origin+'/profile/?t='+token+'#rt='+token);
  assert.equal(calls.at(-1).name,'record_recruiting_email_signal');
  const n=calls.length;await handler(new Request(base+'event=open&t='+token,{method:'HEAD'}));assert.equal(calls.length,n);
  r=await handler(new Request(base+'event=youtube&t='+token+'&v=secondary&url=https://evil.example'));assert.equal(r.headers.get('location'),'https://www.youtube.com/watch?v=mDg81hUIL8k');

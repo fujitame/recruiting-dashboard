@@ -3,11 +3,12 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { stripTypeScriptTypes } = require('node:module');
 
-const source = stripTypeScriptTypes(fs.readFileSync('supabase/functions/_shared/followup-batch-gmail.ts', 'utf8').replace(/^export /gm, ''));
+const sendControl = fs.readFileSync('supabase/functions/_shared/campaign-send-control.js', 'utf8').replace(/^export /gm, '');
+const source = stripTypeScriptTypes(fs.readFileSync('supabase/functions/_shared/followup-batch-gmail.ts', 'utf8').replace(/^import .*;\n/gm, '').replace(/^export /gm, ''));
 let storedMessage;
 const context = { Deno: { env: { get: () => 'fujiakihiro8@gmail.com' } }, crypto, TextEncoder, TextDecoder, Uint8Array, btoa, atob, encodeURIComponent, unescape, fetch: async () => ({ ok: true, json: async () => storedMessage }) };
 vm.createContext(context);
-vm.runInContext(source, context);
+vm.runInContext(sendControl + '\n' + source, context);
 
 (async () => {
   for (const threading of [false, true]) {
