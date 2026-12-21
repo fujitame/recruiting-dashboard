@@ -1,0 +1,4 @@
+.DS_Store
+supabase/.temp/
+data/apply-ac-audit-*.sql
+data/apply-dec3-drafts-*.sql

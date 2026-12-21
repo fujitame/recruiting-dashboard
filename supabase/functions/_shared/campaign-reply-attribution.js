@@ -22,3 +22,32 @@ export function liveReplyStateLabel(thread, account) {
   return messages.some(m => from(m) && from(m) !== account.toLowerCase() && Number(m.internalDate) > sentAt)
     ? 'Recruiting/Needs Reply' : 'Recruiting/Waiting Coach';
 }
+
+export function isBounceDsn(message) {
+  const headers = message?.payload?.headers || [];
+  const header = name => String(headers.find(h => String(h?.name || '').toLowerCase() === name.toLowerCase())?.value || '');
+  const fromRaw = header('From');
+  const fromEmail = (fromRaw.match(/<([^>]+)>/)?.[1] || fromRaw).trim().toLowerCase();
+  const isDaemon = fromEmail === 'mailer-daemon@googlemail.com' || fromEmail.startsWith('mailer-daemon@') || fromEmail.startsWith('postmaster@');
+  const contentType = header('Content-Type').toLowerCase();
+  const isDeliveryStatus = contentType.includes('report-type=delivery-status');
+  const autoSubmitted = header('Auto-Submitted').toLowerCase();
+  const failedRecipients = header('X-Failed-Recipients').trim();
+  const isAutoDsn = autoSubmitted.includes('auto-replied') || autoSubmitted.includes('auto-generated') || failedRecipients.length > 0;
+  return isDaemon && isDeliveryStatus && isAutoDsn;
+}
+
+export function isAutoReplyMessage(message) {
+  const headers = message?.payload?.headers || [];
+  const header = name => String(headers.find(h => String(h?.name || '').toLowerCase() === name.toLowerCase())?.value || '');
+  const autoSubmitted = header('Auto-Submitted').trim().toLowerCase();
+  if (autoSubmitted && autoSubmitted !== 'no' && (autoSubmitted.includes('auto-replied') || autoSubmitted.includes('auto-generated'))) {
+    return true;
+  }
+  const suppress = header('X-Auto-Response-Suppress').toLowerCase();
+  const subject = header('Subject').trim();
+  if (/(?:^|[\s,])(?:all|oof|auto)(?:$|[\s,])/.test(suppress) && /^(?:automatic reply|auto[- ]?reply|out of office)\s*:/i.test(subject)) {
+    return true;
+  }
+  return false;
+}

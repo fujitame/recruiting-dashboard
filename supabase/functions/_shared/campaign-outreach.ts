@@ -2,6 +2,7 @@ import {gmailResponseError} from './campaign-send-control.js';
 import {createClient} from 'npm:@supabase/supabase-js@2.117.3';
 import {GMAIL_ACCOUNT,getHeader,emailAddress,gmailGetThread,googleAccessToken,verifyGmailSentBody} from './followup-batch-gmail.ts';
 import {timezoneForCoordinates} from './followup-batch-timezone.ts';
+import {isBounceDsn, isAutoReplyMessage} from './campaign-reply-attribution.js';
 export const OWNER='47e7c1a9-a806-4f65-b5ed-2b9b124ef337';
 export const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
 export const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','access-control-allow-origin':'*','access-control-allow-headers':'authorization, apikey, content-type, x-client-info, x-recruiting-batch-worker-secret'}});
@@ -79,12 +80,25 @@ export async function reconcile(d:any,token:string){
 }
 // Check every known thread at this school, including another coach and old campaigns.
 export async function schoolGmailGate(d:any,token:string){
+ const ignoredRows=checked(await admin.from('recruiting_campaign_ignored_gmail_messages').select('gmail_message_id').eq('owner_user_id',d.owner_user_id).eq('university_id',d.university_id));
+ const ignoredIds=new Set<string>((ignoredRows||[]).map((r:any)=>String(r.gmail_message_id||'')).filter(Boolean));
  const contacts=checked(await admin.from('recruiting_contacts').select('id,gmail_thread_id,coach_email').eq('owner_user_id',d.owner_user_id).eq('university_id',d.university_id));
  const addresses=[...new Set<string>(contacts.map((c:any)=>String(c.coach_email||'').trim().toLowerCase()).filter((email:string)=>/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)))];
  if(addresses.length){
   const q='in:anywhere -in:spam -in:trash {'+addresses.map(email=>'from:'+email).join(' ')+'}';
-  const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=1&q='+encodeURIComponent(q),{headers:{Authorization:'Bearer '+token}}),found=await r.json().catch(()=>({}));if(!r.ok)throw gmailResponseError(r,found,'School sender reply search failed');
-  if(found.messages?.length){await issue(d,'reply_attribution','学校のコーチからGmailへの受信あり。別スレッドも含めて返信を確認してください。',true,'gmail-reply:'+d.campaign_id+':'+d.university_id);throw Error('School sender reply found in Gmail; bulk outreach stopped');}
+  const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25&q='+encodeURIComponent(q),{headers:{Authorization:'Bearer '+token}}),found=await r.json().catch(()=>({}));if(!r.ok)throw gmailResponseError(r,found,'School sender reply search failed');
+  let realReplyFound=false;
+  for(const m of (found.messages||[])){
+   const mid=String(m?.id||'');
+   if(!mid||ignoredIds.has(mid))continue;
+   const mr=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(mid)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=X-Auto-Response-Suppress&metadataHeaders=Content-Type&metadataHeaders=X-Failed-Recipients',{headers:{Authorization:'Bearer '+token}});
+   const meta=await mr.json().catch(()=>({}));
+   if(!mr.ok)throw gmailResponseError(mr,meta,'School sender reply lookup failed');
+   if(isBounceDsn(meta)||isAutoReplyMessage(meta))continue;
+   realReplyFound=true;break;
+  }
+  if(!realReplyFound&&found.nextPageToken)realReplyFound=true;
+  if(realReplyFound){await issue(d,'reply_attribution','学校のコーチからGmailへの受信あり。別スレッドも含めて返信を確認してください。',true,'gmail-reply:'+d.campaign_id+':'+d.university_id);throw Error('School sender reply found in Gmail; bulk outreach stopped');}
  }
  const threads=new Set<string>(contacts.map((c:any)=>c.gmail_thread_id).filter(Boolean));
  for(const table of ['recruiting_initial_email_jobs','recruiting_followup_batch_items','recruiting_campaign_deliveries']){
@@ -93,7 +107,7 @@ export async function schoolGmailGate(d:any,token:string){
  }
  for(const id of threads){
   const thread=await gmailGetThread(id,token);
-  if((thread.messages||[]).some((m:any)=>{const from=emailAddress(getHeader(m.payload?.headers||[],'From'));return from&&from!==GMAIL_ACCOUNT;})){
+  if((thread.messages||[]).some((m:any)=>{const from=emailAddress(getHeader(m.payload?.headers||[],'From'));return from&&from!==GMAIL_ACCOUNT&&!ignoredIds.has(String(m?.id||''))&&!isBounceDsn(m)&&!isAutoReplyMessage(m);})){
    await issue(d,'reply_attribution','Gmailの学校スレッドに返信あり。返信を取り込んで学校全体を確認してください。',true,'gmail-reply:'+d.campaign_id+':'+d.university_id);
    checked(await admin.from('recruiting_campaign_deliveries').update({status:'cancelled',cancel_requested:true,error_message:'School reply found in Gmail'}).eq('owner_user_id',d.owner_user_id).eq('university_id',d.university_id).eq('status','scheduled'));
    throw Error('School has an external Gmail response; bulk outreach stopped');
