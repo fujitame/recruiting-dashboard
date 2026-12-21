@@ -66,3 +66,40 @@ entrypoint = "./functions/recruiting-email-events/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/profile-track/index.ts"
+
+[functions.profile-daily-report]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/profile-daily-report/index.ts"
+
+[functions.recruiting-ai-initial-draft]
+enabled = true
+verify_jwt = false
+import_map = "./functions/recruiting-ai-initial-draft/deno.json"
+entrypoint = "./functions/recruiting-ai-initial-draft/index.ts"
+
+[functions.recruiting-ai-followup-draft]
+enabled = true
+verify_jwt = false
+import_map = "./functions/recruiting-ai-followup-draft/deno.json"
+entrypoint = "./functions/recruiting-ai-followup-draft/index.ts"
+
+[functions.recruiting-campaign-outreach]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/recruiting-campaign-outreach/index.ts"
+
+[functions.recruiting-campaign-worker]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/recruiting-campaign-worker/index.ts"
+
+[functions.recruiting-conversation-followup-worker]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/recruiting-conversation-followup-worker/index.ts"
+
+[functions.recruiting-gmail-initial-campaign-worker]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/recruiting-gmail-initial-campaign-worker/index.ts"
