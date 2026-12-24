@@ -375,6 +375,7 @@
   }) {
     const startYmd = filters.startDate || shiftJstYmd(formatJstYmd(nowMs), -6);
     const endYmd = filters.endDate || formatJstYmd(nowMs);
+    const todayYmd = formatJstYmd(nowMs);
     const startMs = jstStartMs(startYmd);
     const endMs = jstEndMs(endYmd);
     const regionFilter = filters.region || 'all';
@@ -914,6 +915,16 @@
       const openEventCount = validEvents.filter((e) => e.category === 'open').length;
       const hasLateNightAccess = validEvents.some((e) => e.localTime?.isLateNight);
 
+      const nonOpenValidTimestamps = visitClusters.length
+        ? visitClusters.map((c) => c.tsMs)
+        : validEvents.filter((e) => e.category !== 'open').map((e) => e.tsMs);
+      const visitDateYmds = Array.from(new Set(nonOpenValidTimestamps.map((ms) => formatJstYmd(ms))));
+      const isMultiDayRevisit = hasRevisit && visitDateYmds.length >= 2;
+      const accessedToday = visitDateYmds.includes(todayYmd);
+      const accessedProfile = profileEventCount > 0 || profileLinkCount > 0 || profileYoutubeLinkCount > 0;
+      const accessedYoutube = youtubeLinkCount > 0 || profileYoutubeLinkCount > 0 || hasVideoStart || hasVideo30s;
+      const hasProfileOrYoutubeAccess = profileEventCount > 0 || linkEventCount > 0 || hasVideoStart;
+
       const latestReactionMs = validEvents.length
         ? Math.max(...validEvents.map((e) => e.tsMs))
         : null;
@@ -927,6 +938,10 @@
       const coachSummary = uniContacts.length
         ? uniContacts.map((c) => `${formatRoleLabel(c.coach_role)} ${c.coach_name}`).join(' / ')
         : '—';
+      const coachContactLine = uniContacts
+        .map((c) => [formatRoleLabel(c.coach_role), String(c.coach_name || '').trim(), String(c.coach_email || '').trim()].filter(Boolean).join(' '))
+        .filter(Boolean)
+        .join(' / ');
 
       const pipe = pipelineByUni.get(uni.id);
       const stageLabel = pipe?.recruiting_stage && pipe.recruiting_stage !== 'none'
@@ -1015,6 +1030,7 @@
         strongList.push({
           uni,
           coachSummary,
+          coachContactLine,
           reactingRoleBadge,
           reactingRoleType,
           badgeLabel: `🔥 強い反応（${badgeReasons.join('・')}）`,
@@ -1026,6 +1042,13 @@
           latestReactionText: formatJstShort(latestReactionMs),
           profileEventCount,
           linkEventCount,
+          accessedProfile,
+          accessedYoutube,
+          hasResume,
+          hasVideo30s,
+          hasRevisit,
+          isMultiDayRevisit,
+          accessedToday,
         });
       } else if (hasValidEvents) {
         normalList.push({
@@ -1038,6 +1061,7 @@
           linkEventCount,
           openEventCount,
           hasVideoStart,
+          hasProfileOrYoutubeAccess,
         });
       } else if (hasSentInPeriod) {
         const latestSent = uniSentInPeriod[uniSentInPeriod.length - 1];
@@ -1093,6 +1117,7 @@
       period: {
         startYmd,
         endYmd,
+        todayYmd,
         displayRange: formatDisplayRange(startYmd, endYmd),
         startMs,
         endMs,
@@ -1117,22 +1142,141 @@
     };
   }
 
+  function circledNumber(n) {
+    const glyphs = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+    return n >= 1 && n <= 20 ? glyphs[n - 1] : `(${n})`;
+  }
+
+  function formatStrongActivitySentence(item) {
+    const targetLabel = item.accessedProfile && item.accessedYoutube
+      ? 'Profile・YouTube'
+      : item.accessedProfile
+        ? 'Profile'
+        : item.accessedYoutube
+          ? 'YouTube'
+          : 'ProfileやYouTube';
+
+    if (item.hasRevisit) {
+      let timing = '時間をあけて複数回訪問してもらっている';
+      if (item.isMultiDayRevisit && item.accessedToday) {
+        timing = '本日含め複数回訪問してもらっている';
+      } else if (!item.isMultiDayRevisit && item.accessedToday) {
+        timing = '本日複数回訪問してもらっている';
+      } else if (item.isMultiDayRevisit && !item.accessedToday) {
+        timing = '日を跨いで複数回訪問してもらっている';
+      }
+
+      if (item.hasResume) {
+        return `${targetLabel}に${timing}ほか、ProfileページからResumeもダウンロードしてもらえているようです。`;
+      }
+      if (item.hasVideo30s) {
+        return `${targetLabel}に${timing}ほか、動画もしっかり視聴してもらえているようです。`;
+      }
+      return `${targetLabel}に${timing}ようです。`;
+    }
+
+    const todayPrefix = item.accessedToday ? '本日' : '';
+    if (item.hasResume && item.hasVideo30s) {
+      return `${todayPrefix}${targetLabel}を訪問し、動画の視聴に加えてProfileページからResumeもダウンロードしてもらえているようです。`;
+    }
+    if (item.hasResume) {
+      if (!item.accessedProfile && !item.accessedYoutube) {
+        return `${todayPrefix}ProfileページからResumeをダウンロードしてもらえているようです。`;
+      }
+      return `${todayPrefix}${targetLabel}を訪問のうえ、ProfileページからResumeをダウンロードしてもらえているようです。`;
+    }
+    if (item.hasVideo30s) {
+      return `${todayPrefix}${targetLabel}にアクセスし、動画もしっかり視聴してもらえているようです。`;
+    }
+    return `${todayPrefix}${targetLabel}にアクセスしてもらえているようです。`;
+  }
+
   function formatStrongReactionLineText(model) {
-    const { period, strongList } = model;
-    const lines = [`【${period.displayRange} メール反応速報（強い反応・未返信）】`];
-    if (!strongList.length) {
-      lines.push('・該当期間・条件における強い反応（未返信）はありません。');
-    } else {
-      for (const item of strongList) {
-        lines.push(
-          `・${item.uni.name} (${item.uni.division} / ${item.uni.conference}) [${item.reactingRoleBadge}]：${item.lineSummary}（最終 ${item.latestReactionText}）`
-        );
+    const period = model?.period || {};
+    const strongList = model?.strongList || [];
+    const recentNormal = (model?.normalList || []).filter((x) => x.hasProfileOrYoutubeAccess);
+    const todayYmd = period.todayYmd || period.endYmd || '';
+
+    let normalTimingPhrase = '直近で';
+    if (recentNormal.length) {
+      const normalYmds = recentNormal
+        .map((item) => (Number.isFinite(item.latestReactionMs) ? formatJstYmd(item.latestReactionMs) : ''))
+        .filter(Boolean);
+      if (todayYmd && normalYmds.length) {
+        const twoDaysAgo = shiftJstYmd(todayYmd, -2);
+        const sevenDaysAgo = shiftJstYmd(todayYmd, -7);
+        if (normalYmds.every((d) => d >= twoDaysAgo && d <= todayYmd)) {
+          normalTimingPhrase = 'ここ1〜2日で';
+        } else if (normalYmds.every((d) => d >= sevenDaysAgo && d <= todayYmd)) {
+          normalTimingPhrase = 'ここ数日で';
+        } else if (period.displayRange) {
+          normalTimingPhrase = `${period.displayRange}に`;
+        }
+      } else if (period.displayRange) {
+        normalTimingPhrase = `${period.displayRange}に`;
       }
     }
-    lines.push(
-      '上記の学校は返信前ですが、動画やレジュメの複数回確認など強い反応が出ています。もしWithyou側から感触を確認できそうな学校があればお願いできますでしょうか？'
-    );
-    return lines.join('\n');
+
+    if (strongList.length > 0) {
+      const lines = ['現在、多くの学校にアプローチメールを送っています。'];
+      if (strongList.some((x) => x.hasRevisit)) {
+        lines.push(
+          '以下の学校から返事が来たわけではないですが、ProfileやYouTubeに時間をあけて複数回アクセスいただいているのが確認できています。もしよければ、Withyou側も相手が忘れないうちにフォローお願いできますでしょうか？'
+        );
+      } else {
+        lines.push(
+          '以下の学校から返事が来たわけではないですが、ProfileやYouTubeでの動画視聴やResumeのダウンロードなど、強い反応が確認できています。もしよければ、Withyou側も相手が忘れないうちにフォローお願いできますでしょうか？'
+        );
+      }
+
+      strongList.forEach((item, idx) => {
+        const div = item.uni?.division && item.uni.division !== '—' ? item.uni.division : '';
+        const conf = item.uni?.conference && item.uni.conference !== '—' ? item.uni.conference : '';
+        const metaParen = div && conf ? ` (${div} / ${conf})` : div ? ` (${div})` : conf ? ` (${conf})` : '';
+        lines.push('');
+        lines.push(`${circledNumber(idx + 1)}${item.uni.name}${metaParen}`);
+        if (item.coachContactLine) {
+          lines.push(item.coachContactLine);
+        }
+        lines.push(formatStrongActivitySentence(item));
+      });
+
+      if (recentNormal.length > 0) {
+        lines.push('');
+        lines.push(
+          `また、以下の学校は日を跨いで複数回ではないですが、${normalTimingPhrase}メール経由でProfileやYouTubeにアクセスいただいているのは確認できています。`
+        );
+        lines.push(recentNormal.map((x) => x.uni.name).join('、'));
+        if (strongList.length >= 2) {
+          lines.push(`これらの学校についても①〜${circledNumber(strongList.length)}同様のまとめが必要であれば送付可能です。`);
+        } else {
+          lines.push('これらの学校についても①同様のまとめが必要であれば送付可能です。');
+        }
+      }
+
+      lines.push('');
+      lines.push('それでは、引き続きよろしくお願いします。');
+      return lines.join('\n');
+    }
+
+    if (recentNormal.length > 0) {
+      return [
+        '現在、多くの学校にアプローチメールを送っています。',
+        `まだ複数回の再訪まで至った学校はありませんが、${normalTimingPhrase}以下の学校からメール経由でProfileやYouTubeにアクセスいただいているのが確認できています。`,
+        '',
+        recentNormal.map((x) => x.uni.name).join('、'),
+        'これらの学校についてもコーチ情報等のまとめが必要であれば送付可能です。',
+        '',
+        'それでは、引き続きよろしくお願いします。',
+      ].join('\n');
+    }
+
+    return [
+      '現在、多くの学校にアプローチメールを送っています。',
+      `該当期間（${period.displayRange || '指定期間'}）において、未返信校からのProfileやYouTubeへのアクセスはまだ確認できていません。`,
+      '',
+      '動きがありましたらまた共有いたします。引き続きよろしくお願いします。',
+    ].join('\n');
   }
 
   function formatRepliedLineText(model) {

@@ -301,12 +301,20 @@ assert.ok(barry && barry.zeroReactionDays === 4, 'Barry sent 12/14 -> 4 days by 
 assert.ok(tampa && tampa.zeroReactionDays === 3, 'Tampa sent 12/15 -> 3 days by 12/18');
 assert.ok(tampa.crmNote.includes('1分以内自動アクセス1件除外'));
 
-// Verify LINE report text formats
+// Verify LINE report text formats (Withyou conversational style)
 const strongLine = engine.formatStrongReactionLineText(model);
-assert.ok(strongLine.includes('【12/14〜12/21 メール反応速報（強い反応・未返信）】'));
-assert.ok(strongLine.includes('UC Irvine (NCAA D1 / Big West) [HC]'));
-assert.ok(strongLine.includes('再訪3回（HC / Profile・YouTube）: 送信後35分(Profile), 12時間(Profile), 24時間(YouTube)'));
-assert.ok(strongLine.includes('Westcliff (NAIA / Cal Pac) [HC]'));
+assert.ok(strongLine.includes('現在、多くの学校にアプローチメールを送っています。'));
+assert.ok(
+  strongLine.includes('以下の学校から返事が来たわけではないですが、ProfileやYouTubeに時間をあけて複数回アクセスいただいているのが確認できています。もしよければ、Withyou側も相手が忘れないうちにフォローお願いできますでしょうか？')
+);
+assert.ok(strongLine.includes('①UC Irvine (NCAA D1 / Big West)\nHC Coach B b@uci.edu\nProfile・YouTubeに日を跨いで複数回訪問してもらっているようです。'));
+assert.ok(strongLine.includes('②Westcliff (NAIA / Cal Pac)\nHC Coach E e@westcliff.edu\nProfile・YouTubeを訪問し、動画の視聴に加えてProfileページからResumeもダウンロードしてもらえているようです。'));
+assert.ok(strongLine.includes('また、以下の学校は日を跨いで複数回ではないですが、ここ数日でメール経由でProfileやYouTubeにアクセスいただいているのは確認できています。\nBiola University\nこれらの学校についても①〜②同様のまとめが必要であれば送付可能です。'));
+assert.ok(strongLine.endsWith('それでは、引き続きよろしくお願いします。'));
+assert.ok(!strongLine.includes('[HC]'), 'Withyou text must not include bracket role tags');
+assert.ok(!strongLine.includes('再訪3回'), 'Withyou text must not include technical revisit count');
+assert.ok(!strongLine.includes('送信後35分'), 'Withyou text must not include raw elapsed minutes');
+assert.ok(!strongLine.includes('【12/14〜12/21'), 'Withyou text must not include old bracket header');
 
 const repliedLine = engine.formatRepliedLineText(model);
 assert.ok(repliedLine.includes('【12/14〜12/21 大学返信のご報告（1校）】'));
@@ -514,5 +522,145 @@ assert.strictEqual(
   engine.filterActivityLog(roleAttributionModel.activityLog, { checkedOnly: true, checkedIds: new Set([21]) }).length,
   2
 );
+
+// Verify Withyou conversational text generator across all branches and edge cases (synthetic fixtures only)
+const withyouNowMs = Date.parse('2026-12-20T06:00:00Z'); // 2026-12-20 15:00 JST
+const withyouFilters = { ...baseFilters, startDate: '2026-12-14', endDate: '2026-12-20' };
+const withyouModel = engine.buildReportModel({
+  universities: [
+    { id: 101, name: 'Alpha University', region_code: 'east', division: 'NCAA D1', conference: 'Big East', is_active: true, is_test: false },
+    { id: 102, name: 'Beta University', region_code: 'ca', division: 'NCAA D1', conference: 'Big West', is_active: true, is_test: false },
+    { id: 103, name: 'Gamma State', region_code: 'east', division: '—', conference: '—', is_active: true, is_test: false },
+    { id: 104, name: 'Delta College', region_code: 'west', division: 'NCAA D2', conference: 'GNAC', is_active: true, is_test: false },
+    { id: 105, name: 'Epsilon Tech', region_code: 'tx', division: 'NCAA D2', conference: 'LSC', is_active: true, is_test: false },
+    { id: 106, name: 'OpenOnly U', region_code: 'fl', division: 'NCAA D2', conference: 'SSC', is_active: true, is_test: false },
+  ],
+  favIds: [],
+  contacts: [
+    { id: 'wc1a', university_id: 101, coach_role: 'head_coach', coach_name: 'Alex One', coach_email: 'alex.one@alpha.example.edu', contact_status: 'contacted' },
+    { id: 'wc1b', university_id: 101, coach_role: 'assistant_coach', coach_name: 'Sam Two', coach_email: 'sam.two@alpha.example.edu', contact_status: 'contacted' },
+    { id: 'wc2a', university_id: 102, coach_role: 'head_coach', coach_name: 'Jordan Three', coach_email: 'jordan@beta.example.edu', contact_status: 'contacted' },
+    { id: 'wc2b', university_id: 102, coach_role: 'assistant_coach', coach_name: 'Casey Four', coach_email: '', contact_status: 'contacted' },
+    { id: 'wc3a', university_id: 103, coach_role: 'head_coach', coach_name: 'Taylor Five', coach_email: 'taylor@gamma.example.edu', contact_status: 'contacted' },
+    { id: 'wc4a', university_id: 104, coach_role: 'head_coach', coach_name: 'Morgan Six', coach_email: 'morgan@delta.example.edu', contact_status: 'contacted' },
+    { id: 'wc5a', university_id: 105, coach_role: 'head_coach', coach_name: 'Riley Seven', coach_email: 'riley@epsilon.example.edu', contact_status: 'contacted' },
+    { id: 'wc6a', university_id: 106, coach_role: 'head_coach', coach_name: 'Quinn Eight', coach_email: 'quinn@openonly.example.edu', contact_status: 'contacted' },
+  ],
+  history: [],
+  pipeline: [],
+  tracking: [
+    {
+      id: 'wt1', contact_id: 'wc1a', university_id: 101, stage: 'initial', is_test: false, status: 'sent',
+      sent_at: '2026-12-18T00:00:00Z', created_at: '2026-12-18T00:00:00Z',
+      first_profile_at: '2026-12-18T04:00:00Z', // 12/18 13:00 JST
+      first_youtube_at: '2026-12-20T03:00:00Z', // 12/20 12:00 JST (today)
+    },
+    {
+      id: 'wt2', contact_id: 'wc2a', university_id: 102, stage: 'initial', is_test: false, status: 'sent',
+      sent_at: '2026-12-19T00:00:00Z', created_at: '2026-12-19T00:00:00Z',
+      first_profile_at: '2026-12-20T01:00:00Z', // 12/20 10:00 JST
+      last_youtube_at: '2026-12-20T04:00:00Z', // 12/20 13:00 JST (same-day revisit today + resume_click)
+    },
+    {
+      id: 'wt3', contact_id: 'wc3a', university_id: 103, stage: 'initial', is_test: false, status: 'sent',
+      sent_at: '2026-12-18T00:00:00Z', created_at: '2026-12-18T00:00:00Z',
+      first_youtube_at: '2026-12-18T05:00:00Z', // 12/18 14:00 JST
+      last_youtube_at: '2026-12-20T02:00:00Z', // 12/20 11:00 JST (YouTube-only multi-day revisit today)
+    },
+    {
+      id: 'wt4', contact_id: 'wc4a', university_id: 104, stage: 'initial', is_test: false, status: 'sent',
+      sent_at: '2026-12-18T00:00:00Z', created_at: '2026-12-18T00:00:00Z',
+      first_profile_at: '2026-12-19T05:00:00Z', // 12/19 14:00 JST (within 1-2 days)
+    },
+    {
+      id: 'wt5', contact_id: 'wc5a', university_id: 105, stage: 'initial', is_test: false, status: 'sent',
+      sent_at: '2026-12-18T00:00:00Z', created_at: '2026-12-18T00:00:00Z',
+      first_youtube_at: '2026-12-19T02:00:00Z', // 12/19 11:00 JST (within 1-2 days)
+    },
+    {
+      id: 'wt6', contact_id: 'wc6a', university_id: 106, stage: 'initial', is_test: false, status: 'sent',
+      sent_at: '2026-12-18T00:00:00Z', created_at: '2026-12-18T00:00:00Z',
+      first_open_at: '2026-12-19T06:00:00Z', // open pixel ONLY -> must be excluded from Withyou normal list!
+    },
+  ],
+  signals: [
+    { tracking_id: 'wt2', event: 'resume_click', video_slot: '', first_at: '2026-12-20T04:05:00Z', last_at: '2026-12-20T04:05:00Z', signals: 1 },
+  ],
+  deliveries: [],
+  profileEvents: [],
+  filters: withyouFilters,
+  nowMs: withyouNowMs,
+});
+
+const withyouText = engine.formatStrongReactionLineText(withyouModel);
+assert.ok(
+  withyouText.includes('①Beta University (NCAA D1 / Big West)\nHC Jordan Three jordan@beta.example.edu / AC Casey Four\nProfile・YouTubeに本日複数回訪問してもらっているほか、ProfileページからResumeもダウンロードしてもらえているようです。'),
+  `Unexpected Beta block:\n${withyouText}`
+);
+assert.ok(
+  withyouText.includes('②Alpha University (NCAA D1 / Big East)\nHC Alex One alex.one@alpha.example.edu / AC Sam Two sam.two@alpha.example.edu\nProfile・YouTubeに本日含め複数回訪問してもらっているようです。'),
+  `Unexpected Alpha block:\n${withyouText}`
+);
+assert.ok(
+  withyouText.includes('③Gamma State\nHC Taylor Five taylor@gamma.example.edu\nYouTubeに本日含め複数回訪問してもらっているようです。'),
+  `Unexpected Gamma block (missing div/conf must be omitted cleanly):\n${withyouText}`
+);
+assert.ok(!withyouText.includes('()') && !withyouText.includes('(—'), 'Must not output empty or dash parens');
+assert.ok(
+  withyouText.includes('また、以下の学校は日を跨いで複数回ではないですが、ここ1〜2日でメール経由でProfileやYouTubeにアクセスいただいているのは確認できています。\nDelta College、Epsilon Tech\nこれらの学校についても①〜③同様のまとめが必要であれば送付可能です。'),
+  `Unexpected secondary paragraph:\n${withyouText}`
+);
+assert.ok(!withyouText.includes('OpenOnly U'), 'Open-pixel-only school must NOT appear in Profile/YouTube summary');
+
+// Non-revisit strong reaction opening phrasing
+const nonRevisitText = engine.formatStrongReactionLineText({
+  period: { todayYmd: '2026-12-20', endYmd: '2026-12-20', displayRange: '12/14〜12/20' },
+  strongList: [
+    {
+      uni: { name: 'Single Strong U', division: 'NCAA D2', conference: '—' },
+      coachContactLine: 'HC Pat Lee pat@single.example.edu',
+      accessedProfile: false,
+      accessedYoutube: false,
+      hasResume: true,
+      hasVideo30s: false,
+      hasRevisit: false,
+      isMultiDayRevisit: false,
+      accessedToday: true,
+    },
+  ],
+  normalList: [
+    { uni: { name: 'Recent One' }, hasProfileOrYoutubeAccess: true, latestReactionMs: Date.parse('2026-12-20T01:00:00Z') },
+    { uni: { name: 'Pixel Only' }, hasProfileOrYoutubeAccess: false, latestReactionMs: Date.parse('2026-12-20T01:00:00Z') },
+  ],
+});
+assert.ok(nonRevisitText.includes('動画視聴やResumeのダウンロードなど、強い反応が確認できています。'));
+assert.ok(nonRevisitText.includes('①Single Strong U (NCAA D2)\nHC Pat Lee pat@single.example.edu\n本日ProfileページからResumeをダウンロードしてもらえているようです。'));
+assert.ok(nonRevisitText.includes('これらの学校についても①同様のまとめが必要であれば送付可能です。'));
+assert.ok(!nonRevisitText.includes('Pixel Only'));
+
+// Empty strongList + non-empty recentNormal fallback
+const normalOnlyText = engine.formatStrongReactionLineText({
+  period: { todayYmd: '2026-12-20', endYmd: '2026-12-20', displayRange: '12/14〜12/20' },
+  strongList: [],
+  normalList: [
+    { uni: { name: 'Solo Access U' }, hasProfileOrYoutubeAccess: true, latestReactionMs: Date.parse('2026-12-19T03:00:00Z') },
+    { uni: { name: 'Ignore Pixel U' }, hasProfileOrYoutubeAccess: false, latestReactionMs: Date.parse('2026-12-19T03:00:00Z') },
+  ],
+});
+assert.ok(normalOnlyText.includes('まだ複数回の再訪まで至った学校はありませんが、ここ1〜2日で以下の学校からメール経由でProfileやYouTubeにアクセスいただいているのが確認できています。'));
+assert.ok(normalOnlyText.includes('Solo Access U'));
+assert.ok(!normalOnlyText.includes('Ignore Pixel U'));
+assert.ok(normalOnlyText.includes('これらの学校についてもコーチ情報等のまとめが必要であれば送付可能です。'));
+
+// Empty strongList + empty recentNormal fallback
+const allEmptyText = engine.formatStrongReactionLineText({
+  period: { todayYmd: '2026-12-20', endYmd: '2026-12-20', displayRange: '12/14〜12/20' },
+  strongList: [],
+  normalList: [
+    { uni: { name: 'Ignore Pixel U' }, hasProfileOrYoutubeAccess: false, latestReactionMs: Date.parse('2026-12-19T03:00:00Z') },
+  ],
+});
+assert.ok(allEmptyText.includes('該当期間（12/14〜12/20）において、未返信校からのProfileやYouTubeへのアクセスはまだ確認できていません。'));
+assert.ok(allEmptyText.includes('動きがありましたらまた共有いたします。引き続きよろしくお願いします。'));
 
 console.log('PASS: reaction-report engine, safety, bot-exclusion, 30m revisit, 4-rank classification, LINE formatters, and filters');
